@@ -39,10 +39,10 @@ The holdout underwent integrity checks only.
 
 ## R01 official reconciliation
 
-The already reviewed local copy of the league handbook (printed pp. 907–909)
-supplied an independent reference for the first four seasons. All 80 club
+The Premier League 2026/27 Handbook (printed pp. 907–909), reviewed on
+28 November 2026, supplied the official reference for the first four seasons. All 80 club
 rows matched archive-derived played, wins, draws, losses, goals for, goals
-against and goal difference. The 2023/24 handbook explains the only differences
+against and goal difference. The handbook’s 2023/24 table notes explain the only differences
 between earned and official points in those four comparisons. Everton received
 deductions of six and two points, and Nottingham Forest received a four-point
 deduction. The other matching points columns do not establish an explicit
@@ -78,7 +78,7 @@ PYTHONPATH=engine/src python - "$scratch" <<'PY'
 from pathlib import Path
 import sys
 
-from pl_intel.research.historical_import import import_season, reconcile_season
+from pl_intel.research.historical_import import import_season
 
 for source in sorted(Path(sys.argv[1]).glob("*.txt")):
     with source.open("rb") as stream:
@@ -89,7 +89,6 @@ for source in sorted(Path(sys.argv[1]).glob("*.txt")):
         season.git_blob,
         len(season.matches),
         sum(match.archive_clock is None for match in season.matches),
-        reconcile_season(season).status,
     )
 PY
 ```
@@ -97,3 +96,84 @@ PY
 The importer does not fetch data, publish artifacts, fit models or change
 the Elo and Poisson parameters. Its research records remain outside the
 strict T11 and production schemas.
+
+## Reproduce the official aggregate comparison
+
+Use the official handbook linked above if you are permitted to use a local
+copy for this check. Save it outside the checkout through normal manual
+access. Convert the local PDF to layout-preserving text, for example with
+`pdftotext -layout handbook.pdf handbook.txt` where already available.
+Set `handbook_text` to that local text file and reuse `scratch` from the
+structural check. This procedure makes no requests to the league website
+and prints only counts, point differences and reconciliation status.
+Keep the PDF and extracted tables out of Git. Run with Python assertions enabled.
+
+```sh
+PYTHONPATH=engine/src python - "$scratch" "$handbook_text" <<'PY'
+import re
+import sys
+from datetime import date
+from pathlib import Path
+
+from pl_intel.research.historical_import import (
+    ClubTotals, ReviewedClubTotals, ReviewedSeasonEvidence,
+    club_totals, import_season, reconcile_season,
+)
+
+scratch = Path(sys.argv[1])
+lines = Path(sys.argv[2]).read_text(encoding="utf-8").split("\n")
+row = re.compile(r"\s*(\d+)\s+([A-Za-z][A-Za-z &*†.-]+?)\s+(38(?:\s+-?\d+){7})")
+deductions = {"everton": -8, "nottingham-forest": -4}
+
+# The handbook puts paired seasons side by side on pp. 907–908.
+for label, column in (("2021/22", 0), ("2022/23", 1), ("2023/24", 1), ("2024/25", 0)):
+    season_id = label.replace("/", "-")
+    with (scratch / f"{season_id}.txt").open("rb") as stream:
+        season = import_season(season_id, stream.read(524289))
+    calculated = club_totals(season)
+    heading = next(i for i, line in enumerate(lines)
+                   if f"Premier League {label}" in line and "PTS" in line)
+    reviewed = {}
+    for line in lines[heading + 1:heading + 29]:
+        columns = list(row.finditer(line))
+        if len(columns) <= column:
+            continue
+        rank, name, values = columns[column].groups()
+        assert int(rank) == len(reviewed) + 1, (label, rank)
+        club = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+        played, wins, draws, losses, gf, ga, gd, points = map(int, values.split())
+        adjustment = deductions.get(club) if label == "2023/24" else None
+        reviewed[club] = ReviewedClubTotals(
+            ClubTotals(played, wins, draws, losses, gf, ga), gd, points, adjustment,
+            "Handbook p. 908, 2023/24 table notes" if adjustment is not None else None,
+        )
+        if len(reviewed) == 20:
+            break
+
+    assert len(reviewed) == 20 and reviewed.keys() == calculated.keys(), label
+    point_deltas = {}
+    for club, evidence in reviewed.items():
+        actual = calculated[club]
+        assert actual == evidence.totals, (label, club, "club totals")
+        assert actual.goal_difference == evidence.goal_difference, (label, club, "GD")
+        delta = evidence.official_points - actual.earned_points
+        if delta:
+            point_deltas[club] = delta
+
+    assert point_deltas == (deductions if label == "2023/24" else {}), label
+    review = ReviewedSeasonEvidence(
+        season_id, "Premier League 2026/27 Handbook, pp. 907–909",
+        date(2026, 11, 28), reviewed,
+    )
+    result = reconcile_season(season, review)
+    assert result.status == "BLOCKED"
+    assert len(result.issues) == (18 if label == "2023/24" else 20)
+    assert all(issue.endswith("final adjustment unverified") for issue in result.issues)
+    print(label, len(reviewed), "matched club aggregates", point_deltas, result.status)
+PY
+```
+
+Expected output is 20 aggregate matches per season, with only the two
+documented 2023/24 point differences. Zero observed difference stays
+unknown in the reconciliation evidence. The procedure excludes 2025/26
+from the official comparison and leaves it structurally validated only.
