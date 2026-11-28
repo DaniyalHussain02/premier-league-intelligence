@@ -91,6 +91,23 @@ def _home_expectation(home: float, away: float, config: EloConfig) -> float:
     return (weight if exponent > 0 else 1.0) / (1.0 + weight)
 
 
+def update_ratings(
+    home: float, away: float, home_goals: int, away_goals: int, config: EloConfig
+) -> tuple[float, float]:
+    """Apply the Elo arithmetic to caller-validated ratings and scores."""
+    if home_goals > away_goals:
+        score = 1.0
+    elif home_goals == away_goals:
+        score = 0.5
+    else:
+        score = 0.0
+    delta = config.k_factor * (score - _home_expectation(home, away, config))
+    next_home, next_away = home + delta, away - delta
+    if not (isfinite(next_home) and isfinite(next_away)):
+        raise ValueError("Elo update produced a non-finite rating")
+    return next_home, next_away
+
+
 def rate_teams(
     matches: Iterable[EloMatch],
     *,
@@ -143,16 +160,9 @@ def rate_teams(
         home = ratings.get(home_id, config.initial_rating)
         away = ratings.get(away_id, config.initial_rating)
         home_goals, away_goals = match.result.home_goals, match.result.away_goals
-        if home_goals > away_goals:
-            score = 1.0
-        elif home_goals == away_goals:
-            score = 0.5
-        else:
-            score = 0.0
-        delta = config.k_factor * (score - _home_expectation(home, away, config))
-        next_home, next_away = home + delta, away - delta
-        if not (isfinite(next_home) and isfinite(next_away)):
-            raise ValueError("Elo update produced a non-finite rating")
+        next_home, next_away = update_ratings(
+            home, away, home_goals, away_goals, config
+        )
         ratings[home_id] = next_home
         ratings[away_id] = next_away
 
