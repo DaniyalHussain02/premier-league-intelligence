@@ -136,15 +136,19 @@ class Fits:
                 self.cache[key] = fitted
                 self.previous[(buffer, config)] = (fit_date, fitted)
                 self.records.append(
-                    self._record(key, len(history), eligible_cutoff, errors)
+                    self._record(
+                        key, len(history), eligible_cutoff, errors, converged=True
+                    )
                 )
                 return fitted
-        self.records.append(self._record(key, len(history), eligible_cutoff, errors))
+        self.records.append(
+            self._record(key, len(history), eligible_cutoff, errors, converged=False)
+        )
         self.cache[key] = errors[-1]
         raise FitFailed(errors[-1])
 
     @staticmethod
-    def _record(key, count, cutoff, errors) -> dict:
+    def _record(key, count, cutoff, errors, *, converged: bool) -> dict:
         buffer, fit_date, config = key
         return {
             "buffer": buffer,
@@ -153,7 +157,7 @@ class Fits:
             "training_count": count,
             "configuration": asdict(config),
             "failed_attempts": errors,
-            "converged": len(errors) < 2,
+            "converged": converged,
         }
 
 

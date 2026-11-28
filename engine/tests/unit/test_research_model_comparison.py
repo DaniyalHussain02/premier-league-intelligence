@@ -148,6 +148,42 @@ def test_bucket_fit_never_sees_later_scores(monkeypatch, buffer):
     assert results[0].probabilities == results[1].probabilities
 
 
+def test_fit_records_explicit_convergence_across_retries(monkeypatch):
+    fitted = goals.GoalFit(("a", "b"), (0.7, 0.2, 0, 0, 0, 0))
+    attempts = iter(
+        (
+            fitted,
+            goals.FitFailed("warm failure"),
+            fitted,
+            goals.FitFailed("warm failure"),
+            goals.FitFailed("cold failure"),
+        )
+    )
+    guesses = []
+
+    def fitter(rows, cutoff, config, check, initial):
+        guesses.append(initial)
+        result = next(attempts)
+        if isinstance(result, goals.FitFailed):
+            raise result
+        return result
+
+    monkeypatch.setattr(study, "fit_goal_model", fitter)
+    fits = study.Fits(perf_counter())
+    config = goals.GoalConfig(4)
+    assert fits.get(2, DAY, [], config) == fitted
+    assert fits.get(2, DAY + timedelta(days=28), [], config) == fitted
+    with pytest.raises(goals.FitFailed, match="cold failure"):
+        fits.get(2, DAY + timedelta(days=56), [], config)
+
+    assert guesses == [None, fitted, None, fitted, None]
+    assert [(row["converged"], row["failed_attempts"]) for row in fits.records] == [
+        (True, []),
+        (True, ["warm failure"]),
+        (False, ["warm failure", "cold failure"]),
+    ]
+
+
 def test_failed_retries_count_and_exhaustion_stops_the_study(monkeypatch):
     def fail(*args):
         raise goals.FitFailed("controlled failure")
