@@ -228,3 +228,78 @@ reconciliation limitation. Final archive dates and scores may reflect later
 corrections or rescheduling. Neither buffer establishes historical
 availability. This study cannot satisfy strict T11 or G5b, and T03
 production publication remains blocked.
+
+## R03-A development-only model comparison
+
+**Chronological retrospective evaluation under assumed data availability.**
+
+The runner checks the full R02 scientific digest before challenger selection.
+The first two development seasons supply the 760-fixture selection cohort.
+Each challenger family freezes one configuration on the two-day cohort before
+its 380-fixture 2024/25 validation. The seven-day run uses those same frozen
+configurations and all 1,140 development fixtures. The 2025/26 holdout is
+outside the input contract and scratch directory. Date eligibility remains
+inclusive at D minus the buffer. Past development results may become eligible
+for later predictions in the same season.
+
+Elo uses the exact R02 arithmetic. Search one coordinate at a time starting
+from the defaults and keep the incumbent on a tie. In order, the options are
+K 10/20/30, home advantage 30/60/90, baseline goals 1.20/1.35/1.50, strength
+sensitivity 0.25/0.50/0.75, and season shrinkage 0/0.10/0.20. Apply shrinkage
+toward 1500 once at the first target or eligible result of a new season.
+Older results newly admitted after that transition update the current rating
+without repeating shrinkage. Unseen clubs start at 1500.
+
+For fitted models, home and away linear predictors sum a baseline, a home
+offset for the home side, and centered attack and opposing defensive
+vulnerability effects. Unseen clubs use zero effects. The log-rate is
+`log(0.05) + L * sigmoid(4 * eta / L)`, where `L = log(8 / 0.05)`.
+Its derivative in the predictor is `4 * sigmoid * (1 - sigmoid)`.
+Attack and defence are centered separately in the objective and gradient.
+Fit summed negative log likelihood with ridge penalty 1, 4 or 16 on
+club effects and carry the selected penalty to Dixon–Coles. Test fixed
+correlation 0, −0.10, −0.05 and 0.01, then test unweighted, 180-day and
+365-day half-lives at the selected correlation. Normalize decay weights
+to mean one per fit. The bounded rates keep all four low-score correction
+factors positive over this grid. Apply the correction to the existing
+Poisson grid and verify mass, tail and 1X2 normalization.
+
+Goal models refit at the left boundary of 28-day buckets anchored to
+Monday 4 January 2021. Each fit uses expanding history eligible at that
+boundary. Reports record cutoff and count. These comparisons reflect model
+formulation and update frequency. The fit budget is 512 attempts including
+one cold-start retry per failed fit, with at most 150 iterations and 300
+objective calls per attempt. An unresolved failure excludes the whole
+configuration. A study-wide budget breach or fixed-reference mismatch
+stops the study. The Linux runner uses one numerical-library thread and
+a ten-minute timer.
+
+Start advancement at default Elo–Poisson. In increasing complexity order,
+require at least 0.002 Brier improvement on both pooled primary selection
+and primary validation, deterioration no greater than 0.002 in either
+primary selection season, and no reversal on seven-day validation. Keep
+the incumbent on ties or insufficient improvement. Report paired metrics
+as candidate minus reference. For descriptive uncertainty, draw 1,000
+paired resamples within seasons from nonempty 14-day and 28-day calendar
+blocks using seed 20261128 and the same anchor. Retain observed short edge
+blocks and divide each replicate by its resampled fixture count. These
+ranges cannot correct selection optimism or establish superiority.
+Calibration bins are diagnostic. No calibrator is fitted.
+
+Run from the committed checkout root on a free Linux runner. Keep only
+the four authorized archives in scratch and write reports outside Git.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=engine/src \
+  python -m pl_intel.research.model_comparison \
+  "2021-22=$scratch/2021-22.txt" "2022-23=$scratch/2022-23.txt" \
+  "2023-24=$scratch/2023-24.txt" "2024-25=$scratch/2024-25.txt" \
+  > "$scratch/r03-a-report.json"
+```
+
+Compare the `scientific` objects across runs and review the embedded
+`freeze_manifest` and its canonical SHA-256. The manifest records the
+committed revision and exact development cohort IDs. Runtime and memory
+are separate execution metadata. R03-B requires independent review and
+separate approval. R01 reconciliation, strict T11, G5b and T03 production
+publication remain blocked.
