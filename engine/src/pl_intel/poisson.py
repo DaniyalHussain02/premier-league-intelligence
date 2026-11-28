@@ -122,6 +122,18 @@ def scoreline_distribution(home_rate: float, away_rate: float) -> MatchProbabili
     )
 
 
+def probabilities_from_ratings(
+    home: float, away: float, elo_config: EloConfig, poisson_config: PoissonConfig
+) -> MatchProbabilities:
+    """Convert caller-validated Elo ratings to independent-goals probabilities."""
+    difference = (home - away + elo_config.home_advantage) / elo_config.scale
+    strength = poisson_config.strength_sensitivity * max(-2.0, min(2.0, difference))
+    baseline = poisson_config.baseline_goals
+    home_rate = max(_MIN_MODELED_RATE, min(_MAX_RATE, baseline * 10.0**strength))
+    away_rate = max(_MIN_MODELED_RATE, min(_MAX_RATE, baseline * 10.0**-strength))
+    return scoreline_distribution(home_rate, away_rate)
+
+
 def predict_match(
     matches: Iterable[EloMatch],
     *,
@@ -158,9 +170,4 @@ def predict_match(
     snapshot = rate_teams(matches, cutoff=cutoff, config=elo_config)
     home = snapshot.ratings.get(home_team_id, elo_config.initial_rating)
     away = snapshot.ratings.get(away_team_id, elo_config.initial_rating)
-    difference = (home - away + elo_config.home_advantage) / elo_config.scale
-    strength = poisson_config.strength_sensitivity * max(-2.0, min(2.0, difference))
-    baseline = poisson_config.baseline_goals
-    home_rate = max(_MIN_MODELED_RATE, min(_MAX_RATE, baseline * 10.0**strength))
-    away_rate = max(_MIN_MODELED_RATE, min(_MAX_RATE, baseline * 10.0**-strength))
-    return scoreline_distribution(home_rate, away_rate)
+    return probabilities_from_ratings(home, away, elo_config, poisson_config)

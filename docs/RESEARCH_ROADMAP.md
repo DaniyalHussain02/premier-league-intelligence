@@ -177,3 +177,54 @@ Expected output is 20 aggregate matches per season, with only the two
 documented 2023/24 point differences. Zero observed difference stays
 unknown in the reconciliation evidence. The procedure excludes 2025/26
 from the official comparison and leaves it structurally validated only.
+
+## R02 date-based walk-forward protocol
+
+**Chronological retrospective evaluation under assumed data availability.**
+
+R02 uses the pinned, authenticated R01 archives for 2021/22 (380 warm-up
+matches) and 2022/23–2024/25 (1,140 evaluated matches). The 2025/26
+holdout is outside the runner's input contract. Each experiment starts
+from empty ratings and counts. For target UK archive date D, admit results
+dated on or before D minus the buffer. The primary buffer is two calendar
+days and the sensitivity buffer is seven. All fixtures on D share the same
+state. Replay eligible results by archive date and canonical fixture ID.
+Earlier development results enter later history when eligible. The target
+score is used only after prediction, for evaluation.
+
+The fixed references are uniform 1X2, past-only outcome frequencies with a
+uniform fallback below 20 eligible observations, and the existing default
+Elo–Poisson model. Carry ratings across seasons and absences. Clubs with no
+eligible result start at 1500. There is no fitting or tuning in R02.
+
+The report includes per-season and pooled multinomial Brier score (sum over
+the three outcomes, then mean), natural-log loss with a 1e-15 floor,
+argmax accuracy with exact ties broken home/draw/away, tie and floor counts,
+and reliability bins of width 0.1. Bins are left-closed and right-open,
+except the last bin also includes 1. Each class and bin reports count,
+mean probability and observed frequency. Paired effects are the named
+first model minus the second model on identical fixtures. Negative
+Brier and log loss differences and positive accuracy differences favor the
+first model descriptively. The study does not establish significance.
+
+Run from the checkout root using the four CC0 files in scratch space.
+Retrieve only these four files using the pinned-source procedure in R01.
+
+```sh
+PYTHONPATH=engine/src python -m pl_intel.research.walk_forward \
+  "2021-22=$scratch/2021-22.txt" "2022-23=$scratch/2022-23.txt" \
+  "2023-24=$scratch/2023-24.txt" "2024-25=$scratch/2024-25.txt" \
+  > "$scratch/r02-report.json"
+```
+
+Compare the `scientific` object across runs. The separate `execution`
+object records repository revision, Python and installed numerical library
+versions, and elapsed time through report construction. Keep reports
+outside Git and public data paths.
+
+R01's outstanding points-adjustment evidence affects official standings
+and season replay. R02 compares archived match outcomes and reports the
+reconciliation limitation. Final archive dates and scores may reflect later
+corrections or rescheduling. Neither buffer establishes historical
+availability. This study cannot satisfy strict T11 or G5b, and T03
+production publication remains blocked.
