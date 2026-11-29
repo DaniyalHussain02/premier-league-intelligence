@@ -303,3 +303,50 @@ committed revision and exact development cohort IDs. Runtime and memory
 are separate execution metadata. R03-B requires independent review and
 separate approval. R01 reconciliation, strict T11, G5b and T03 production
 publication remain blocked.
+
+## R03-B frozen holdout protocol
+
+**Chronological retrospective evaluation under assumed data availability.**
+
+The original R03-A freeze remains the authority for the model and its
+provenance. R03-B verifies its canonical SHA-256
+`1ba736ef98f581386287eda499c640e77ee4d51f4fbaea0494109fb303e4e466`
+and the original scientific report digest
+`3ba104573a3e102cc3f8cd95e2aea9d2464d8f5dc4f824178d4a4128a9e510f9`
+before loading any archive. Its source revision remains `5389694`.
+The convergence-reporting correction and merge carry the same scientific
+model. Record the R03-B execution revision separately.
+
+Use 2021/22–2024/25 for initialization and score only 2025/26. The two-
+and seven-day buffers run independently. Each target date D admits
+results dated on or before D minus the buffer, sorted by archive date
+then fixture ID. Earlier eligible holdout results update later model
+state. Run only uniform, past-only historical frequency, and frozen
+default Elo–Poisson. Keep all 380 fixtures in every comparison.
+
+Metrics and bins follow R02. Report paired differences and descriptive
+14- and 28-day block-bootstrap ranges with the R03-A anchor, seed, and
+replicate count. Compare against 2024/25 and pooled development cohorts
+separately. A failed freeze, input, cohort, probability, or deadline
+check yields no completed report. Stop after any post-access defect
+and preserve artifacts for review. Exact reruns for reproducibility
+use the same committed revision, inputs and settings.
+
+After explicit holdout approval, place verified source files and the
+original artifacts in scratch outside Git and publication paths. Run
+from the committed checkout root:
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=engine/src \
+  python -m pl_intel.research.holdout_evaluation \
+  --freeze "$scratch/model-freeze.json" \
+  --development-report "$scratch/development-study.json" \
+  --historical-dir "$scratch" --holdout "$scratch/2025-26.txt" \
+  > "$scratch/holdout-first.json"
+```
+
+Keep the first output. Compare its scientific digest to a separate
+identical rerun. The Linux entry point has a 60-second limit. R01 confirms
+pinned bytes and structural integrity. R01 reconciliation, strict T11,
+G5b and T03 production gates remain blocked, and the date assumptions
+do not establish independently verified historical result availability.
