@@ -23,6 +23,12 @@ export function App() {
   return (
     <main className="dashboard">
       <h1>Premier League Intelligence Platform</h1>
+      {__SYNTHETIC_DEMO__ && (
+        <p>
+          <strong>Synthetic Demo.</strong> Fictional clubs and simulated data for illustration.
+          Forecast history shows two demo snapshots. No retrospective evaluation is published here.
+        </p>
+      )}
       <nav aria-label="Forecast views">
         <a href="#forecast" aria-current={view === 'forecast' ? 'page' : undefined}>Current forecast</a>
         {' · '}

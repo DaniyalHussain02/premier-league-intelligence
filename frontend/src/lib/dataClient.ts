@@ -241,7 +241,7 @@ async function request<T>(
   });
   async function fetchAndValidate(): Promise<DataResult<T> | typeof missing> {
     try {
-      const response = await fetch(path, {
+      const response = await fetch(`${import.meta.env.BASE_URL}${path.slice(1)}`, {
         method: "GET", mode: "same-origin", credentials: "omit", redirect: "error", cache,
         signal: controller.signal,
       });

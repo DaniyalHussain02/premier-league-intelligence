@@ -1,0 +1,85 @@
+name: Deploy synthetic portfolio demo
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: synthetic-demo-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --engine-strict
+          npm run test -- --run
+          VITE_BASE_PATH=/premier-league-intelligence/ SYNTHETIC_DEMO=1 npm run build
+      - name: Export validated synthetic demo
+        env:
+          PYTHONPATH: engine/src
+          PL_INTEL_DEMO_OUTPUT: frontend/dist/data
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r engine/requirements.lock
+          python -m pytest engine/tests/integration/test_forecast_workflow.py::test_export_synthetic_demo -q
+      - name: Check deploy bundle allowlist
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+
+          root = Path("frontend/dist")
+          allowed = re.compile(
+              r"index\.html|assets/[a-zA-Z0-9_-]+\.(?:js|css)|"
+              r"data/(?:index\.json|backtests/index\.json|seasons/2026-2027/"
+              r"(?:latest\.json|history\.json|snapshots/[a-z0-9-]+\.json))"
+          )
+          paths = set()
+          for path in root.rglob("*"):
+              relative = path.relative_to(root).as_posix()
+              if path.is_symlink():
+                  raise SystemExit("Symlink in Pages bundle")
+              if path.is_dir():
+                  continue
+              if not path.is_file() or not allowed.fullmatch(relative):
+                  raise SystemExit("Unexpected file in Pages bundle")
+              paths.add(relative)
+          if "index.html" not in paths or sum(path.startswith("data/") for path in paths) != 6:
+              raise SystemExit("Incomplete Pages bundle")
+          PY
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy validated demo
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

@@ -44,6 +44,7 @@ function mockFetch() {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("latest forecast recovery", () => {
@@ -256,5 +257,20 @@ describe("immutable forecast history", () => {
     fetch.mockResolvedValueOnce(missing());
     expect(await loadHistorySnapshot(index, entry.snapshot_id)).toEqual({ status: "unavailable" });
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("static deployment base path", () => {
+  it.each(["/", "/premier-league-intelligence/"])("loads contract paths under %s", async (base) => {
+    vi.stubEnv("BASE_URL", base);
+    const fetch = mockFetch();
+    const latest = manifest();
+    fetch.mockResolvedValueOnce(json(latest)).mockResolvedValueOnce(json(snapshot(latest)));
+    expect((await loadLatestManifest({ schema_version: 1, season_status: "active", active_season_id: latest.season_id, display_season_id: latest.season_id, latest_manifest_path: `/data/seasons/${latest.season_id}/latest.json` })).status).toBe("ok");
+    expect((await loadLatestSnapshot(latest)).status).toBe("ok");
+    expect(fetch.mock.calls.map(([path]) => path)).toEqual([
+      `${base}data/seasons/${latest.season_id}/latest.json`,
+      `${base}${latest.snapshot_path.slice(1)}`,
+    ]);
   });
 });

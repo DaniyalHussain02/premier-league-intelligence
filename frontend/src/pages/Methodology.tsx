@@ -69,7 +69,9 @@ export default function Methodology() {
   return (
     <section aria-labelledby="methodology-heading">
       <h2 id="methodology-heading">Methodology</h2>
-      <p>Team strength updates from verified results. An Elo and Poisson model estimates match scores,
+      <p>{__SYNTHETIC_DEMO__
+        ? 'The demo uses fictional match results to update team strength.'
+        : 'Team strength updates from verified results.'} An Elo and Poisson model estimates match scores,
         and simulations estimate finishing positions, title chances, and relegation chances. Those probabilities
         describe uncertainty about the final standings.</p>
       <p>The predicted table assigns each club one unique finishing position to maximize the sum of the
@@ -78,8 +80,9 @@ export default function Methodology() {
         A single evaluation cannot establish calibration or predict performance in other seasons.</p>
       <section className="retrospective-report" aria-labelledby="retrospective-heading">
         <h3 id="retrospective-heading">Retrospective evaluation</h3>
-        <p>These reports evaluate reconstructed predictions from completed seasons using information
-          available at each historical cutoff. Live published forecasts are available in Forecast history.</p>
+        <p>{__SYNTHETIC_DEMO__
+          ? 'This demo includes no historical results or model evaluation scores.'
+          : 'These reports evaluate reconstructed predictions from completed seasons using information available at each historical cutoff. Live published forecasts are available in Forecast history.'}</p>
         <p>The multiclass Brier score averages the summed squared probability errors for home win, draw,
           and away win across the same matches. Scores range from 0 to 2, with lower scores indicating
           better predictions on that sample.</p>
