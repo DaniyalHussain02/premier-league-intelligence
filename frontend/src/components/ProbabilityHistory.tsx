@@ -152,7 +152,9 @@ export default function ProbabilityHistory() {
   return (
     <section aria-labelledby="history-heading">
       <h2 id="history-heading">Forecast history</h2>
-      <p>Compare title and relegation probabilities from forecasts published since launch.</p>
+      <p>{__SYNTHETIC_DEMO__
+        ? 'Compare title and relegation probabilities across two fictional demo snapshots.'
+        : 'Compare title and relegation probabilities from forecasts published since launch.'}</p>
       {state.status === 'loading' && <p role="status">Loading forecast history…</p>}
       {state.status === 'unavailable' && <p role="status">Forecast history is unavailable.</p>}
       {state.status === 'empty' && <p role="status">History will appear after the next update.</p>}

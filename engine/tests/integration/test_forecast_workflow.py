@@ -1,14 +1,17 @@
 """Weekly workflow's synthetic season and local atomic publication checks."""
 
 import json
+import os
 import re
 from datetime import timedelta
 from pathlib import Path
 from runpy import run_path
+from shutil import copytree
 
 import pytest
 
 from pl_intel.cli import _fixture_repository, main, prepare_snapshot
+from pl_intel.publish import _encode, _validate_document
 from pl_intel.season import ResolutionStatus, SeasonCandidate, resolve_active_season
 from pl_intel.simulate import SimulationConfig
 
@@ -331,3 +334,55 @@ def test_forecast_workflow_remains_read_only_and_fixture_only():
         "python -m pip install --no-build-isolation --no-deps -e ./engine",
         "python -m pytest engine/tests/integration/test_forecast_workflow.py -q",
     ]
+
+
+def _demo_documents(inputs):
+    cutoff, original, changed = inputs
+    with _fixture_repository() as repo:
+        for season_inputs, at in (
+            (original, cutoff),
+            (changed, cutoff + timedelta(days=1)),
+        ):
+            with repo.prior() as prior, _prepare(prior, season_inputs, at) as stage:
+                revision = repo.apply(stage)
+        tree = repo._files(revision)
+        season = original[0].season.season_id
+        prefix = f"seasons/{season}"
+        fixed = {
+            "index.json": "season_index",
+            f"{prefix}/latest.json": "latest",
+            f"{prefix}/history.json": "history",
+        }
+        history = json.loads(repo._blob(tree[f"{prefix}/history.json"]))
+        _validate_document("history", history)
+        snapshots = {
+            entry["path"].removeprefix("/data/"): "snapshot"
+            for entry in history["snapshots"]
+        }
+        assert len(snapshots) == 2
+        assert tree.keys() == fixed.keys() | snapshots.keys()
+        documents = {}
+        for path, kind in (fixed | snapshots).items():
+            payload = repo._blob(tree[path])
+            document = json.loads(payload)
+            _validate_document(kind, document)
+            if kind == "snapshot":
+                assert {team["name"] for team in document["teams"]} == {
+                    f"Club {index}" for index in range(20)
+                }
+            documents[path] = payload
+    empty = {"schema_version": 1, "reports": []}
+    _validate_document("backtest_index", empty)
+    return documents | {"backtests/index.json": _encode(empty)}
+
+
+def test_export_synthetic_demo(inputs, tmp_path):
+    documents = _demo_documents(inputs)
+    assert documents == _demo_documents(inputs)
+    for relative, payload in documents.items():
+        target = tmp_path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(payload)
+    # Opt in only for the dedicated demo build. Never merge into existing data.
+    if output := os.environ.get("PL_INTEL_DEMO_OUTPUT"):
+        copytree(tmp_path, output)
