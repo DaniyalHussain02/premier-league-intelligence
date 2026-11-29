@@ -68,16 +68,31 @@ export default function Methodology() {
 
   return (
     <section aria-labelledby="methodology-heading">
-      <h2 id="methodology-heading">Methodology</h2>
-      <p>{__SYNTHETIC_DEMO__
-        ? 'The demo uses fictional match results to update team strength.'
-        : 'Team strength updates from verified results.'} An Elo and Poisson model estimates match scores,
-        and simulations estimate finishing positions, title chances, and relegation chances. Those probabilities
-        describe uncertainty about the final standings.</p>
-      <p>The predicted table assigns each club one unique finishing position to maximize the sum of the
-        assigned position probabilities. Projected points are each club’s average points across simulations.</p>
-      <p>Forecasts depend on source coverage, when verified results become available, and the model’s assumptions. Source delays can leave recent results outside a forecast’s data cutoff.
-        A single evaluation cannot establish calibration or predict performance in other seasons.</p>
+      <div className="view-heading"><h2 id="methodology-heading">Methodology</h2></div>
+      <div className="method-grid">
+        <section className="panel">
+          <h3>Team strength</h3>
+          <p>{__SYNTHETIC_DEMO__
+            ? 'Fictional match results update Elo ratings.'
+            : 'Verified match results update Elo ratings.'} An Elo–Poisson model
+            uses those ratings to estimate match score probabilities.</p>
+        </section>
+        <section className="panel">
+          <h3>Season simulations</h3>
+          <p>Repeated simulations of remaining fixtures estimate finishing positions,
+            title chances, and relegation chances. Projected points are averages across trials.</p>
+        </section>
+        <section className="panel">
+          <h3>Representative table</h3>
+          <p>Each club gets one unique finishing position. The assignment maximizes the sum
+            of finishing-position probabilities across all clubs.</p>
+        </section>
+        <section className="panel">
+          <h3>Uncertainty and coverage</h3>
+          <p>Forecasts depend on source coverage, result availability at the data cutoff,
+            and model assumptions. One evaluation cannot establish performance in other seasons.</p>
+        </section>
+      </div>
       <section className="retrospective-report" aria-labelledby="retrospective-heading">
         <h3 id="retrospective-heading">Retrospective evaluation</h3>
         <p>{__SYNTHETIC_DEMO__
