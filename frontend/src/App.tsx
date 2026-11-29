@@ -25,7 +25,7 @@ export function App() {
       <h1>Premier League Intelligence Platform</h1>
       {__SYNTHETIC_DEMO__ && (
         <p>
-          <strong>Synthetic Demo.</strong> Fictional clubs and simulated data for illustration.
+          <strong>Synthetic Demo.</strong> Clubs, dates, results, and forecasts are fictional.
           Forecast history shows two demo snapshots. No retrospective evaluation is published here.
         </p>
       )}
