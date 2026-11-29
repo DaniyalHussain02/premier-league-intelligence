@@ -350,3 +350,50 @@ identical rerun. The Linux entry point has a 60-second limit. R01 confirms
 pinned bytes and structural integrity. R01 reconciliation, strict T11,
 G5b and T03 production gates remain blocked, and the date assumptions
 do not establish independently verified historical result availability.
+
+## R04 conditional historical season replay
+
+**Conditional retrospective season replay using assumed result availability and eventual fixture pairings.**
+
+Replay 2024/25 at 1 October 2024, 1 January 2025 and 1 April 2025.
+Use 2021/22–2023/24 for initialization and exclude 2025/26. Admit archive
+dates on or before the checkpoint minus two UK calendar days for the primary
+run and minus seven for sensitivity. Replay by archive date and fixture ID.
+The unresolved inventory contains only canonical directed fixture slots.
+Its eventual pairings are an explicit condition of the analysis. Withheld
+scores are used solely in the separate evaluation after the simulations.
+
+Verify the original R03-A freeze and development digests and the original
+R03-B scientific digest. Preserve them and run only frozen default Elo–Poisson.
+Each run resets MT19937 to seed 20261129 and draws each unresolved scoreline
+once per trial in fixture-ID order, with fixed ratings, 10,000 trials and
+batches of 250. Use T09's cumulative draw table and T07/T08 arithmetic.
+Keep earned points only. Official rank, adjusted points, title and relegation
+probabilities remain blocked by historical ranking and adjustment evidence.
+
+Report checkpoint earned points, final simulated earned-points means and
+histograms, inverse empirical 5th and 95th percentiles, and Monte Carlo
+standard error `s / sqrt(10000)`. Cross-check means against analytical
+expectations from `3 * P(win) + P(draw)` per unresolved fixture.
+Report MAE and forecast-minus-archive mean signed error across the 20 clubs.
+Sampling error concerns the simulation mean. The points range describes
+trial variation under the assumptions. Neither establishes historical
+knowledge, model uncertainty, or reliable season-level calibration.
+
+After explicit archive approval, run from a clean committed checkout on a
+free Linux runner with the four pinned archives in scratch space.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=engine/src \
+  python -m pl_intel.research.season_replay \
+  --freeze "$scratch/model-freeze.json" \
+  --development-report "$scratch/development-study.json" \
+  --holdout-report "$scratch/holdout-first.json" \
+  --historical-dir "$scratch" > "$scratch/replay-first.json"
+```
+
+Keep raw inputs and reports outside Git and publication paths. The Linux
+runner caps the complete study at 120 seconds. Failures yield no completed
+report. Record runtime and peak RSS separately from scientific output.
+Keep the first report and compare its digest against an identical rerun.
+R01 reconciliation, strict T11, G5b and T03 production gates remain blocked.
