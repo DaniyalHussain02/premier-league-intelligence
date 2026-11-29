@@ -70,23 +70,26 @@ test('renders all validated clubs, metadata and semantic headers in assigned ord
   render(<Dashboard />)
   const table = await screen.findByRole('table')
   expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
-    'Predicted rank', 'Club', 'Actual rank', 'Actual points', 'Games played',
+    'Predicted rank', 'Club', 'Actual rank', 'Rank change', 'Actual points', 'Games played',
     'Projected points', 'Title probability', 'Relegation probability',
   ])
   const rows = within(table).getAllByRole('row').slice(1)
   expect(rows).toHaveLength(20)
   expect(within(rows[0]).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
-    '1', '1', '25', '11', '50.2', '>99.9%', '0.0%',
+    '1', '1', '—', '25', '11', '50.2', '>99.9%', '0.0%',
   ])
   expect(within(rows[1]).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
-    '2', '1', '25', '10', '51.2', '<0.1%', '0.0%',
+    '2', '1', '↓ 1', '25', '10', '51.2', '<0.1%', '0.0%',
   ])
   expect(within(rows[19]).getByRole('rowheader').textContent).toBe('Club 20')
   expect(screen.getByRole('region', { name: 'Representative predicted table' }).tabIndex).toBe(0)
   expect(screen.getByText('20 Nov 2026, 12:00 UTC').getAttribute('datetime')).toBe(manifest.generated_at)
   expect(screen.getByText('19 Nov 2026, 21:00 UTC').getAttribute('datetime')).toBe(manifest.data_cutoff_at)
   expect(screen.getByText('10,000')).toBeTruthy()
-  expect(screen.getByText(index.display_season_id!)).toBeTruthy()
+  expect(screen.getByText('10–11')).toBeTruthy()
+  expect(screen.getByText('275')).toBeTruthy()
+  expect(within(screen.getByRole('region', { name: 'Title contenders' })).getByText('Club 1')).toBeTruthy()
+  expect(screen.getByText(index.display_season_id!.replace('-', ' / '))).toBeTruthy()
   expect(screen.getByText(/clubs can compete for the same spot/i)).toBeTruthy()
 })
 

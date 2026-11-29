@@ -19,8 +19,8 @@
   min-height: 2.75rem;
   padding-inline: 0.5rem;
   color: inherit;
-  background: #fff;
-  border: 1px solid #597483;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 0.25rem;
   font: inherit;
   font-weight: 400;
@@ -32,6 +32,8 @@
 .retrospective-report {
   margin-block: 1.5rem;
   padding: 0.75rem 1rem;
-  background: #fff;
-  border-inline-start: 0.25rem solid #286578;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-inline-start: 0.25rem solid var(--green);
+  border-radius: 0.7rem;
 }

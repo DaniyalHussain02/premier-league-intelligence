@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ForecastHighlights } from '../components/ForecastHighlights'
 import { ForecastTable } from '../components/ForecastTable'
 import { StatusBanner } from '../components/StatusBanner'
 import { loadLatestManifest, loadLatestSnapshot, loadSeasonIndex } from '../lib/dataClient'
@@ -56,8 +57,17 @@ export function Dashboard() {
   const seasonStatus = state.status === 'loading' ? undefined : state.season
   const snapshot = state.status === 'ready' ? state.snapshot : undefined
 
+  const played = snapshot?.teams.map((team) => team.played) ?? []
+  const minPlayed = Math.min(...played)
+  const maxPlayed = Math.max(...played)
+  const fixturesWithoutResult = 20 * 19 - played.reduce((sum, count) => sum + count, 0) / 2
+
   return (
     <section aria-label="Current forecast" aria-busy={state.status === 'loading'}>
+      <div className="view-heading">
+        <h2>Season forecast</h2>
+        {__SYNTHETIC_DEMO__ && <p>Clubs, dates, results, and forecasts are fictional.</p>}
+      </div>
       {state.status === 'loading' && <StatusBanner>Loading forecast…</StatusBanner>}
       {seasonStatus === 'pending' && (
         <StatusBanner>
@@ -81,12 +91,17 @@ export function Dashboard() {
           {isStale(snapshot.generated_at, __FORECAST_STALE_HOURS__) && (
             <StatusBanner>This forecast is stale based on its generation time.</StatusBanner>
           )}
-          <dl className="forecast-metadata">
-            <div><dt>Season</dt><dd>{snapshot.season_id}</dd></div>
+          <dl className="forecast-metadata forecast-summary">
+            <div><dt>Season</dt><dd>{snapshot.season_id.replace('-', ' / ')}</dd></div>
+            <div><dt>Games played per club</dt><dd>{minPlayed === maxPlayed ? minPlayed : `${minPlayed}–${maxPlayed}`}</dd></div>
+            <div><dt>Simulations</dt><dd>{formatCount(snapshot.simulation_count)}</dd></div>
+            <div><dt>Fixtures without a result</dt><dd>{formatCount(fixturesWithoutResult)}</dd></div>
+          </dl>
+          <dl className="forecast-timing">
             <div><dt>Generated</dt><dd><time dateTime={snapshot.generated_at}>{formatUtc(snapshot.generated_at)}</time></dd></div>
             <div><dt>Data cutoff</dt><dd><time dateTime={snapshot.data_cutoff_at}>{formatUtc(snapshot.data_cutoff_at)}</time></dd></div>
-            <div><dt>Simulations</dt><dd>{formatCount(snapshot.simulation_count)}</dd></div>
           </dl>
+          <ForecastHighlights teams={snapshot.teams} />
           <ForecastTable teams={snapshot.teams} />
         </>
       )}

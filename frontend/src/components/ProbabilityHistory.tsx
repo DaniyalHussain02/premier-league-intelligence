@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { loadHistory, loadHistorySnapshot, loadSeasonIndex } from '../lib/dataClient'
 import { formatProbability, formatUtc } from '../lib/format'
 import type { ForecastSnapshot, HistoryEntry, HistoryIndex } from '../lib/types'
+import { ProbabilityBar } from './ProbabilityBar'
 import '../styles/history.css'
 
 type HistoryState = { status: 'loading' | 'unavailable' | 'empty' }
@@ -58,6 +59,10 @@ function Comparison({
   }
   const choices = [...clubs].sort((left, right) => left[1].localeCompare(right[1]))
   const selected = clubs.has(club) ? club : choices[0][0]
+  const comparison = [firstEntry, secondEntry].map((entry, i) => ({
+    entry,
+    club: state.snapshots[i].teams.find((team) => team.team_id === selected)!,
+  }))
 
   return (
     <>
@@ -67,6 +72,24 @@ function Comparison({
           {choices.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
       </label>
+      <div className="forecast-highlights history-charts">
+        {([
+          { label: 'Title probability', key: 'title_probability', risk: false },
+          { label: 'Relegation probability', key: 'relegation_probability', risk: true },
+        ] as const).map(({ label, key, risk }) => (
+          <section className="panel odds-panel" key={key}>
+            <h3>{label}</h3>
+            <ol>
+              {comparison.map(({ entry, club }) => (
+                <li key={entry.snapshot_id}>
+                  <span>{entry.matchweek_label}</span>
+                  <ProbabilityBar value={club[key]} risk={risk} />
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))}
+      </div>
       <div className="table-scroll history-table" role="region" aria-label="Club probability comparison" tabIndex={0}>
         <table>
           <caption>{clubs.get(selected)} · Published forecast comparison</caption>
@@ -77,17 +100,14 @@ function Comparison({
             <th scope="col">Relegation probability</th>
           </tr></thead>
           <tbody>
-            {state.snapshots.map((snapshot, i) => {
-              const team = snapshot.teams.find((team) => team.team_id === selected)
-              return (
-                <tr key={snapshot.snapshot_id}>
+            {comparison.map(({ entry, club }, i) => (
+                <tr key={entry.snapshot_id}>
                   <th scope="row">{snapshotLabel(i === 0 ? firstEntry : secondEntry)}</th>
-                  <td><time dateTime={snapshot.data_cutoff_at}>{formatUtc(snapshot.data_cutoff_at)}</time></td>
-                  <td>{team ? formatProbability(team.title_probability) : 'Unavailable'}</td>
-                  <td>{team ? formatProbability(team.relegation_probability) : 'Unavailable'}</td>
+                  <td><time dateTime={state.snapshots[i].data_cutoff_at}>{formatUtc(state.snapshots[i].data_cutoff_at)}</time></td>
+                  <td>{formatProbability(club.title_probability)}</td>
+                  <td>{formatProbability(club.relegation_probability)}</td>
                 </tr>
-              )
-            })}
+            ))}
           </tbody>
         </table>
       </div>
@@ -151,7 +171,7 @@ export default function ProbabilityHistory() {
 
   return (
     <section aria-labelledby="history-heading">
-      <h2 id="history-heading">Forecast history</h2>
+      <div className="view-heading"><h2 id="history-heading">Forecast history</h2></div>
       <p>{__SYNTHETIC_DEMO__
         ? 'Compare title and relegation probabilities across two fictional demo snapshots.'
         : 'Compare title and relegation probabilities from forecasts published since launch.'}</p>
