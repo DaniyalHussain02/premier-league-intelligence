@@ -4,6 +4,8 @@ import type {
   BacktestSummary,
   ForecastSnapshot,
   ForecastTeam,
+  HistoricalReplay,
+  ReplayClub,
   HistoryEntry,
   HistoryIndex,
   LatestManifest,
@@ -197,6 +199,63 @@ function backtestSummary(value: unknown): value is BacktestSummary {
     && value.limitations.length <= 16 && value.limitations.every(text)
     && (period === null || (Array.isArray(period) && period.length === 2
       && utc(period[0]) && utc(period[1]) && timeKey(period[0]) <= timeKey(period[1])));
+}
+
+const replayRevision = "9ee7a0c351805c99cc334478a9bf04b7d0432fec";
+const replaySourceRoot = `https://github.com/openfootball/england/blob/${replayRevision}`;
+const replayDates = ["2024-10-01", "2025-01-01", "2025-04-01"];
+
+function replayClub(value: unknown): value is ReplayClub {
+  if (!fields(value, [
+    "club_id", "name", "played", "checkpoint_earned_points", "expected_final_earned_points",
+    "points_p05", "points_p95", "final_archive_earned_points",
+  ])) return false;
+  const { played, checkpoint_earned_points: earned, final_archive_earned_points: final } = value;
+  if (!integer(played, 0, 38) || !integer(earned, 0, 3 * played)
+    || !integer(final, earned, earned + 3 * (38 - played))) return false;
+  const maximum = earned + 3 * (38 - played);
+  return id(value.club_id) && text(value.name)
+    && number(value.expected_final_earned_points, earned, maximum)
+    && integer(value.points_p05, earned, maximum)
+    && integer(value.points_p95, value.points_p05, maximum);
+}
+
+function historicalReplay(value: unknown): value is HistoricalReplay {
+  if (!fields(value, ["schema_version", "season", "label", "limitations", "source", "checkpoints"])
+    || value.schema_version !== 1 || value.season !== "2024-25"
+    || value.label !== "Conditional retrospective replay using assumed result availability and eventual fixture pairings."
+    || !Array.isArray(value.limitations) || value.limitations.length !== 3 || !value.limitations.every(text)
+    || !Array.isArray(value.checkpoints) || value.checkpoints.length !== 6) return false;
+  const { source } = value;
+  if (!fields(source, ["name", "revision", "data_url", "license", "license_url", "r04_scientific_sha256"])
+    || source.name !== "OpenFootball England" || source.revision !== replayRevision
+    || source.data_url !== `${replaySourceRoot}/2024-25/1-premierleague.txt`
+    || source.license !== "CC0-1.0" || source.license_url !== `${replaySourceRoot}/LICENSE.md`
+    || source.r04_scientific_sha256 !== "e89eba7b1fc1495433962fe5cd013dabe04456507628c6748d39d8584443d3a6") return false;
+
+  const roster = new Map<string, ReplayClub>();
+  return value.checkpoints.every((checkpoint, index) => {
+    if (!fields(checkpoint, ["date", "buffer_days", "clubs"])
+      || checkpoint.date !== replayDates[Math.floor(index / 2)]
+      || checkpoint.buffer_days !== (index % 2 === 0 ? 2 : 7)
+      || !Array.isArray(checkpoint.clubs) || checkpoint.clubs.length !== 20
+      || !checkpoint.clubs.every(replayClub)
+      || new Set(checkpoint.clubs.map((club) => club.club_id)).size !== 20
+      || new Set(checkpoint.clubs.map((club) => club.name)).size !== 20
+      || checkpoint.clubs.reduce((sum, club) => sum + club.played, 0) % 2 !== 0) return false;
+    return checkpoint.clubs.every((club) => {
+      if (index === 0) {
+        roster.set(club.club_id, club);
+        return true;
+      }
+      const first = roster.get(club.club_id);
+      return first?.name === club.name && first.final_archive_earned_points === club.final_archive_earned_points;
+    });
+  });
+}
+
+export function loadHistoricalReplay(): Promise<DataResult<HistoricalReplay>> {
+  return load("/data/research/replay-2024-25.json", historicalReplay);
 }
 
 async function readJson(response: Response, signal: AbortSignal): Promise<unknown> {

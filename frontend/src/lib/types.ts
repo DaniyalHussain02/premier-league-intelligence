@@ -78,3 +78,36 @@ export interface BacktestSummary extends StaticDocument {
   multiclass_brier_baseline: number;
   limitations: string[];
 }
+
+export interface ReplayClub {
+  club_id: string;
+  name: string;
+  played: number;
+  checkpoint_earned_points: number;
+  expected_final_earned_points: number;
+  points_p05: number;
+  points_p95: number;
+  final_archive_earned_points: number;
+}
+
+export interface ReplayCheckpoint {
+  date: string;
+  buffer_days: 2 | 7;
+  clubs: ReplayClub[];
+}
+
+export interface HistoricalReplay {
+  schema_version: 1;
+  season: "2024-25";
+  label: string;
+  limitations: string[];
+  source: {
+    name: string;
+    revision: string;
+    data_url: string;
+    license: string;
+    license_url: string;
+    r04_scientific_sha256: string;
+  };
+  checkpoints: ReplayCheckpoint[];
+}

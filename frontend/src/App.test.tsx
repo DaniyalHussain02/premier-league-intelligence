@@ -4,6 +4,7 @@ import { App } from './App'
 import { loadBacktestIndex, loadHistory } from './lib/dataClient'
 
 vi.mock('./lib/dataClient', () => ({
+  loadHistoricalReplay: vi.fn(() => Promise.resolve({ status: "unavailable" })),
   loadSeasonIndex: vi.fn(() => Promise.resolve({ status: 'unavailable' })),
   loadLatestManifest: vi.fn(),
   loadLatestSnapshot: vi.fn(),
@@ -23,7 +24,7 @@ test('renders the dashboard heading', async () => {
     level: 1,
     name: 'Premier League Intelligence Platform',
   })).toBeTruthy()
-  expect(await screen.findByText(/forecast data is unavailable/i)).toBeTruthy()
+  expect(await screen.findByText(/verified replay data is unavailable/i)).toBeTruthy()
 })
 
 test('loads forecast history and retrospective evaluation only when their views open', async () => {

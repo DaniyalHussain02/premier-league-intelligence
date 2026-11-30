@@ -13,6 +13,7 @@ export default defineConfig(() => ({
   envPrefix: [],
   envDir: false as const,
   define: {
+    __HISTORICAL_REPLAY__: JSON.stringify(process.env.SYNTHETIC_DEMO !== '1' || process.env.HISTORICAL_REPLAY === '1'),
     __SYNTHETIC_DEMO__: JSON.stringify(process.env.SYNTHETIC_DEMO === '1'),
     __FORECAST_STALE_HOURS__: JSON.stringify(staleThresholdHours(process.env.FORECAST_STALE_HOURS)),
   },
