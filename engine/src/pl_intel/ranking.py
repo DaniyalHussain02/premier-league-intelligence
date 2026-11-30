@@ -269,6 +269,10 @@ def _final_groups(
     return groups
 
 
+def _standings_key(points: int, goals_for: int, goals_against: int) -> tuple[int, int, int]:
+    return -points, goals_against - goals_for, -goals_for
+
+
 def calculate_standings(
     season: Season,
     teams: Iterable[Team],
@@ -332,7 +336,7 @@ def calculate_standings(
     def key(team_id: str) -> tuple[int, int, int]:
         club = totals[team_id]
         points = club.points + (approved_points or {}).get(team_id, 0)
-        return -points, club.goals_against - club.goals_for, -club.goals_for
+        return _standings_key(points, club.goals_for, club.goals_against)
 
     supported = rules_blocker in {None, RankingBlocker.SYNTHETIC_RULES}
     nonrelegated = len(roster) - rules.relegation_places if supported and rules else 0

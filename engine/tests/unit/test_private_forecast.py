@@ -1,9 +1,12 @@
-from collections import defaultdict
+import json
+import sys
+from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
 from itertools import permutations
 
 import pytest
 
+from pl_intel import private_conditional_ranking as f06
 from pl_intel import private_forecast as f01
 from pl_intel.sources import football_data
 
@@ -132,8 +135,6 @@ def test_forecast_uses_all_trials_and_actual_observation_time(
 
 
 def test_monthly_output_preserves_existing_snapshots(tmp_path, monkeypatch):
-    import sys
-
     output = tmp_path / "private"
     output.mkdir(mode=0o700)
     older = output / "2026-10-30T12-00-00+00-00.json"
@@ -155,3 +156,112 @@ def test_monthly_output_preserves_existing_snapshots(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="1"):
         f01.main()
     assert newest.read_bytes() == content and len(list(output.iterdir())) == 2
+
+
+def test_conditional_rank_uses_points_then_goal_difference_then_goals_scored():
+    spans = dict(
+        f06._position_spans(
+            [9, 12, 9, 9, 9],
+            [8, 1, 7, 8, 15],
+            [5, 10, 4, 5, 14],
+        )
+    )
+    assert spans == {1: (1, 1), 0: (2, 3), 3: (2, 3), 2: (4, 4), 4: (5, 5)}
+
+
+def test_conditional_event_bounds_include_all_tied_and_untied_trials():
+    counts = Counter(
+        {
+            (1, 1): 1,
+            (1, 2): 2,
+            (2, 3): 1,
+            (4, 5): 2,
+            (17, 18): 1,
+            (18, 20): 2,
+            (20, 20): 1,
+        }
+    )
+    result = f06._summarize(counts, 10)
+    assert result["probability_bounds"] == {
+        "title": {"lower": 0.1, "upper": 0.3},
+        "top_four": {"lower": 0.4, "upper": 0.6},
+        "relegation": {"lower": 0.3, "upper": 0.4},
+    }
+    assert sum(row["trials"] for row in result["position_distribution"]) == 10
+    with pytest.raises(ArithmeticError, match="all trials"):
+        f06._summarize(counts, 11)
+
+
+def test_conditional_cli_writes_separate_private_snapshot(
+    payloads, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(f06, "_history", lambda _: ())
+    matches = tmp_path / "matches.json"
+    standings = tmp_path / "standings.json"
+    matches.write_text(json.dumps(payloads[0]))
+    standings.write_text(json.dumps(payloads[1]))
+    output = tmp_path / "private"
+    output.mkdir(mode=0o700)
+    stamp = RETRIEVED.isoformat()
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "f06",
+            "--historical-dir",
+            str(tmp_path),
+            "--matches",
+            str(matches),
+            "--standings",
+            str(standings),
+            "--matches-observed-at",
+            stamp,
+            "--standings-observed-at",
+            stamp,
+            "--output-dir",
+            str(output),
+        ],
+    )
+    f06.main()
+    (snapshot,) = output.iterdir()
+    assert snapshot.name.startswith("f06-conditional-ranking-v1-")
+    assert snapshot.stat().st_mode & 0o077 == 0
+    doc = json.loads(snapshot.read_text())
+    assert doc["schema"] == "f06-conditional-ranking-v1"
+    assert doc["simulation"] == {"trials": 10_000, "batch_size": 250, "seed": 20261129}
+    assert (doc["completed_fixtures"], doc["remaining_fixtures"]) == (120, 260)
+    assert len(doc["clubs"]) == 20
+    for club in doc["clubs"]:
+        assert sum(row["trials"] for row in club["position_distribution"]) == 10_000
+        assert all(
+            0 <= p["lower"] <= p["upper"] <= 1
+            for p in club["probability_bounds"].values()
+        )
+    for event, slots in (("title", 1), ("top_four", 4), ("relegation", 3)):
+        bounds = [club["probability_bounds"][event] for club in doc["clubs"]]
+        assert sum(p["lower"] for p in bounds) <= slots + 1e-9
+        assert sum(p["upper"] for p in bounds) >= slots - 1e-9
+
+
+def test_trial_observer_preserves_seeded_f01_points():
+    state = f01.Checkpoint(
+        ("home", "away"),
+        (0, 0),
+        (0, 0),
+        (1500.0, 1500.0),
+        (),
+        (f01.Slot("fixture", "home", "away"),),
+        0,
+    )
+    config = f01.SimulationConfig(trials=12, batch_size=5, seed=f01.CONFIG.seed)
+    observed = []
+
+    def observe(points, scorelines):
+        ((home, away),) = scorelines
+        assert points == ([1, 1] if home == away else [3, 0] if home > away else [0, 3])
+        observed.append(scorelines)
+
+    assert f01._simulate(state, config, observe_trial=observe) == f01._simulate(
+        state, config
+    )
+    assert len(observed) == config.trials
