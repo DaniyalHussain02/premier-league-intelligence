@@ -6,6 +6,7 @@ import resource
 import signal
 import subprocess
 from bisect import bisect_left, bisect_right
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
 from math import ceil, fsum, sqrt
@@ -137,7 +138,13 @@ def _quantile(histogram: list[int], trials: int, probability: float) -> int:
     return bisect_left(counts, ceil(probability * trials))
 
 
-def _simulate(state: Checkpoint, config: SimulationConfig = CONFIG) -> dict:
+def _simulate(
+    state: Checkpoint,
+    config: SimulationConfig = CONFIG,
+    *,
+    observe_trial: Callable[[list[int], list[tuple[int, int]]], None] | None = None,
+) -> dict:
+    """Optionally observe trial points and scorelines in unresolved-slot order."""
     index = {club: i for i, club in enumerate(state.clubs)}
     tables = []
     remaining = [0] * len(index)
@@ -172,13 +179,19 @@ def _simulate(state: Checkpoint, config: SimulationConfig = CONFIG) -> dict:
     for start in range(0, config.trials, config.batch_size):
         for _ in range(min(config.batch_size, config.trials - start)):
             points = list(state.earned)
+            scorelines = [] if observe_trial is not None else None
             for h, a, cdf, width in tables:
                 hg, ag = divmod(bisect_right(cdf, draw()), width)
+                if scorelines is not None:
+                    scorelines.append((hg, ag))
                 home, away = _points(hg, ag)
                 points[h] += home
                 points[a] += away
             for i, total in enumerate(points):
                 histograms[i][total] += 1
+            if observe_trial is not None:
+                assert scorelines is not None
+                observe_trial(points, scorelines)
 
     rows = []
     for i, club in enumerate(state.clubs):

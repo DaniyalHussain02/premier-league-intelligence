@@ -12,9 +12,16 @@ from pl_intel.elo import update_ratings
 from pl_intel.normalize import normalize_season
 from pl_intel.poisson import MODEL_VERSION
 from pl_intel.research import walk_forward as frozen
-from pl_intel.research.historical_import import _manifest, import_season
+from pl_intel.research.historical_import import ImportedSeason, _manifest, import_season
 from pl_intel.research.season_replay import Checkpoint, Slot, _simulate
-from pl_intel.schemas import FixtureStatus, Season, SeasonStatus, Team, TeamSourceId
+from pl_intel.schemas import (
+    Fixture,
+    FixtureStatus,
+    Season,
+    SeasonStatus,
+    Team,
+    TeamSourceId,
+)
 from pl_intel.simulate import SimulationConfig
 from pl_intel.sources.football_data import (
     PROVIDER,
@@ -39,7 +46,7 @@ TOTAL_FIELDS = (
 )
 
 
-def _history(directory: Path):
+def _history(directory: Path) -> tuple[ImportedSeason, ...]:
     seasons = []
     for season_id in frozen.INPUT_SEASONS:
         with (directory / f"{season_id}.txt").open("rb") as stream:
@@ -160,12 +167,13 @@ def _validate_inputs(matches: object, standings: object, retrieved: datetime):
     return clubs, order, totals, fixed, tuple(pending)
 
 
-def forecast(directory: Path, client: FootballDataClient) -> dict:
-    historical = _history(directory)
-    matches = client.fetch_private(YEAR, "matches")
-    matches_retrieved = datetime.now(UTC)
-    standings = client.fetch_private(YEAR, "standings")
-    retrieved = datetime.now(UTC)
+def _prepare_observation(
+    historical: tuple[ImportedSeason, ...],
+    matches: object,
+    standings: object,
+    matches_retrieved: datetime,
+    retrieved: datetime,
+) -> tuple[Checkpoint, list[Fixture], list[Team]]:
     clubs, order, totals, fixed, pending = _validate_inputs(
         matches, standings, retrieved
     )
@@ -205,6 +213,18 @@ def forecast(directory: Path, client: FootballDataClient) -> dict:
         pending,
         sum(len(s.matches) for s in historical),
     )
+    return checkpoint, fixed, clubs
+
+
+def forecast(directory: Path, client: FootballDataClient) -> dict:
+    historical = _history(directory)
+    matches = client.fetch_private(YEAR, "matches")
+    matches_retrieved = datetime.now(UTC)
+    standings = client.fetch_private(YEAR, "standings")
+    retrieved = datetime.now(UTC)
+    checkpoint, fixed, clubs = _prepare_observation(
+        historical, matches, standings, matches_retrieved, retrieved
+    )
     names = {club.team_id: club.canonical_name for club in clubs}
     fields = (
         "club_id",
@@ -224,7 +244,7 @@ def forecast(directory: Path, client: FootballDataClient) -> dict:
         "standings_retrieved_at": retrieved.isoformat(),
         "elo_order": "Historical archive date then fixture ID; observed current scores by kickoff UTC then fixture ID. Retrieval does not establish past availability.",
         "completed_fixtures": len(fixed),
-        "remaining_fixtures": len(pending),
+        "remaining_fixtures": len(checkpoint.unresolved),
         "history": [
             {"season": s.season_id, "revision": s.revision, "sha256": s.sha256}
             for s in historical
