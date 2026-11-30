@@ -211,7 +211,7 @@ function Replay({ data, view }: { data: HistoricalReplay; view: ReplayView }) {
             <p>MAE: <strong>{points(mae(selected))} points</strong></p>
             <p>{highlighted.name} error: <strong>{error(highlighted) > 0 ? '+' : ''}{points(error(highlighted))} points</strong></p>
             <p>Error is expected points minus final archive points. Results describe this conditional replay.</p>
-            <a href="#replay">See club-level values in Season predictions</a>
+            <a href="#replay">See club-level values at replay checkpoints</a>
           </div>
         </div>
       </>}

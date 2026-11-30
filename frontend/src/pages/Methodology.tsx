@@ -70,16 +70,14 @@ export default function Methodology() {
     <section aria-labelledby="methodology-heading">
       <div className="view-heading"><h2 id="methodology-heading">Methodology</h2></div>
       <dl className="football-method">
-        <div><dt>Which results go in?</dt><dd>At each 2024/25 checkpoint, we use results dated at least two or seven calendar days earlier. That delay is an assumption about when results could have been available.</dd></div>
+        <div><dt>Which results go in?</dt><dd>The current-season forecast starts with four pinned historical seasons and reconciles completed fixtures against standings. The 2024/25 replay assumes a two- or seven-day delay before results became available.</dd></div>
         <div><dt>How do we rate clubs?</dt><dd>Clubs gain strength when they do better than expected. The model uses those ratings and home advantage to estimate goals for each remaining match.</dd></div>
         <div><dt>What do the points mean?</dt><dd>We play out the remaining fixtures many times. Expected points are the average final points across those runs. The interval runs from the 5th to the 95th percentile. Points are earned on the pitch, before any official adjustments.</dd></div>
-        <div><dt>How close were the forecasts?</dt><dd>We compare expected points with the final points calculated from the archive. The replay uses the eventual fixture pairings and cannot establish what was known on the checkpoint dates.{__HISTORICAL_REPLAY__ && <> <a href="#performance">See model performance</a>.</>}</dd></div>
+        <div><dt>How close were the forecasts?</dt><dd>We compare expected points with the final points calculated from the archive. The replay uses the eventual fixture pairings and cannot establish what was known on the checkpoint dates. <a href="#performance">See model performance</a>.</dd></div>
       </dl>
       <section className="retrospective-report" aria-labelledby="retrospective-heading">
         <h3 id="retrospective-heading">Retrospective evaluation</h3>
-        <p>{__SYNTHETIC_DEMO__
-          ? 'The separate technical demo uses fictional clubs and results.'
-          : 'These reports evaluate reconstructed predictions from completed seasons using information available at each historical cutoff. The season replay is shown separately.'}</p>
+        <p>These reports evaluate reconstructed predictions from completed seasons. The season replay is shown separately.</p>
         <p>A Brier score measures how close match-outcome probabilities were to what happened. Lower is better on the same set of matches.</p>
         {state.status === 'loading' && <p role="status">Loading retrospective reports…</p>}
         {state.status === 'unavailable' &&

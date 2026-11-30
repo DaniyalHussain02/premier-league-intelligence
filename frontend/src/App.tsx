@@ -1,25 +1,29 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Dashboard } from './pages/Dashboard'
+import MonthlyForecast from './pages/MonthlyForecast'
 import './styles/dashboard.css'
 
 const HistoricalDashboard = lazy(() => import('./pages/HistoricalDashboard'))
-const ProbabilityHistory = lazy(() => import('./components/ProbabilityHistory'))
-const MonthlyForecast = lazy(() => import('./pages/MonthlyForecast'))
 const Methodology = lazy(() => import('./pages/Methodology'))
 
+const views = [
+  ['forecast', 'Season Forecast'],
+  ['clubs', 'Club Analytics'],
+  ['history', 'Forecast History'],
+  ['performance', 'Model Performance'],
+  ['methodology', 'Methodology'],
+] as const
+
 function currentView() {
-  if (location.hash === '#monthly') return 'monthly'
-  if (location.hash === '#demo-history') return 'demo-history'
-  if (location.hash === '#methodology') return 'methodology'
-  if (location.hash === '#forecast') return 'forecast'
-  if (location.hash === '#history') return __HISTORICAL_REPLAY__ ? 'clubs' : 'demo-history'
-  if (__HISTORICAL_REPLAY__ && location.hash === '#clubs') return 'clubs'
-  if (__HISTORICAL_REPLAY__ && location.hash === '#performance') return 'performance'
-  return __HISTORICAL_REPLAY__ ? 'replay' : 'forecast'
+  const hash = location.hash.slice(1)
+  if (hash === 'replay' || hash === 'replay-clubs') return hash
+  return views.find(([view]) => view === hash)?.[0] ?? 'forecast'
 }
 
 export function App() {
   const [view, setView] = useState(currentView)
+  const replayView = view === 'replay' ? 'replay' : view === 'replay-clubs' ? 'clubs' : 'performance'
+  const showReplay = view === 'performance' || view === 'replay' || view === 'replay-clubs'
+  const privateView = view === 'forecast' || view === 'clubs' || view === 'history' ? view : null
 
   useEffect(() => {
     const update = () => setView(currentView())
@@ -35,33 +39,25 @@ export function App() {
       }}>Skip to content</a>
       <header className="site-header">
         <div className="brand"><h1>Football Intelligence</h1></div>
-        {__SYNTHETIC_DEMO__ && (view === 'forecast' || view === 'demo-history') && <span className="demo-badge">Synthetic Demo</span>}
         <nav aria-label="Forecast views">
-          {__HISTORICAL_REPLAY__ && <>
-            <a href="#replay" aria-current={view === 'replay' ? 'page' : undefined}>Season predictions</a>
-            <a href="#clubs" aria-current={view === 'clubs' ? 'page' : undefined}>Club analytics</a>
-            <a href="#performance" aria-current={view === 'performance' ? 'page' : undefined}>Model performance</a>
-          </>}
-          <a href="#monthly" aria-current={view === 'monthly' ? 'page' : undefined}>Monthly forecasts</a>
-          <a href="#methodology" aria-current={view === 'methodology' ? 'page' : undefined}>Methodology</a>
-          <a href="#forecast" className={__HISTORICAL_REPLAY__ ? 'secondary-nav' : undefined}
-            aria-current={view === 'forecast' || (__HISTORICAL_REPLAY__ && view === 'demo-history') ? 'page' : undefined}>
-            {__SYNTHETIC_DEMO__ && __HISTORICAL_REPLAY__ ? 'Technical demo' : 'Current forecast'}
-          </a>
-          {!__HISTORICAL_REPLAY__ && <a href="#demo-history" aria-current={view === 'demo-history' ? 'page' : undefined}>Forecast history</a>}
+          {views.map(([id, label]) => (
+            <a key={id} href={`#${id}`} aria-current={(showReplay ? 'performance' : view) === id ? 'page' : undefined}>
+              {label}
+            </a>
+          ))}
         </nav>
       </header>
       <main id="main-content" tabIndex={-1}>
+        <MonthlyForecast view={privateView} />
         <Suspense fallback={<p role="status">Loading view…</p>}>
-          {__HISTORICAL_REPLAY__ && (view === 'replay' || view === 'clubs' || view === 'performance') && <HistoricalDashboard view={view} />}
-          {(view === 'forecast' || view === 'demo-history') && <>
-            {__HISTORICAL_REPLAY__ && <nav className="demo-views" aria-label="Technical demo views">
-              <a href="#forecast" aria-current={view === 'forecast' ? 'page' : undefined}>Demo forecast</a>
-              <a href="#demo-history" aria-current={view === 'demo-history' ? 'page' : undefined}>Demo history</a>
-            </nav>}
-            {view === 'forecast' ? <Dashboard /> : <ProbabilityHistory />}
+          {showReplay && <>
+            <nav className="replay-navigation" aria-label="Historical replay views">
+              <a href="#performance" aria-current={replayView === 'performance' ? 'page' : undefined}>Replay performance</a>
+              <a href="#replay" aria-current={replayView === 'replay' ? 'page' : undefined}>Replay checkpoints</a>
+              <a href="#replay-clubs" aria-current={replayView === 'clubs' ? 'page' : undefined}>Replay club history</a>
+            </nav>
+            <HistoricalDashboard view={replayView} />
           </>}
-          {view === 'monthly' && <MonthlyForecast />}
           {view === 'methodology' && <Methodology />}
         </Suspense>
       </main>
