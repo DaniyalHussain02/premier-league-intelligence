@@ -1,4 +1,4 @@
-name: Deploy synthetic portfolio demo
+name: Deploy portfolio demo
 
 on:
   workflow_dispatch:
@@ -32,7 +32,7 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --engine-strict
           npm run test -- --run
-          VITE_BASE_PATH=/premier-league-intelligence/ SYNTHETIC_DEMO=1 npm run build
+          VITE_BASE_PATH=/premier-league-intelligence/ SYNTHETIC_DEMO=1 HISTORICAL_REPLAY=1 npm run build
       - name: Export validated synthetic demo
         env:
           PYTHONPATH: engine/src
@@ -43,13 +43,30 @@ jobs:
         run: |
           python - <<'PY'
           import re
+          from hashlib import sha256
           from pathlib import Path
 
           root = Path("frontend/dist")
+          source = Path("frontend/release-data/replay-2024-25.json")
+          replay = "data/research/replay-2024-25.json"
+          if source.parent.is_symlink() or source.is_symlink() or not source.is_file():
+              raise SystemExit("Unexpected historical export file")
+          if source.stat().st_size != 25186:
+              raise SystemExit("Unexpected historical export file")
+          payload = source.read_bytes()
+          if sha256(payload).hexdigest() != "155fce5aa5cc76f1169aa3f80edd2e7d876f784ef7fc59be1d423bbc5e5f1538":
+              raise SystemExit("Historical export checksum mismatch")
+          if any(path.is_symlink() for path in (root, root / "data")):
+              raise SystemExit("Symlink in Pages bundle")
+          target = root / replay
+          target.parent.mkdir()
+          with target.open("xb") as output:
+              output.write(payload)
+
           allowed = re.compile(
               r"index\.html|assets/[a-zA-Z0-9_-]+\.(?:js|css)|"
               r"data/(?:index\.json|backtests/index\.json|seasons/2026-2027/"
-              r"(?:latest\.json|history\.json|snapshots/[a-z0-9-]+\.json))"
+              r"(?:latest\.json|history\.json|snapshots/[a-z0-9-]+\.json)|research/replay-2024-25\.json)"
           )
           paths = set()
           for path in root.rglob("*"):
@@ -61,7 +78,11 @@ jobs:
               if not path.is_file() or not allowed.fullmatch(relative):
                   raise SystemExit("Unexpected file in Pages bundle")
               paths.add(relative)
-          if "index.html" not in paths or sum(path.startswith("data/") for path in paths) != 6:
+          required = {
+              "index.html", replay, "data/index.json", "data/backtests/index.json",
+              "data/seasons/2026-2027/latest.json", "data/seasons/2026-2027/history.json",
+          }
+          if not required <= paths or sum(path.startswith("data/") for path in paths) != 7:
               raise SystemExit("Incomplete Pages bundle")
           PY
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4

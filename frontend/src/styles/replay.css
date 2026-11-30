@@ -1,0 +1,70 @@
+.replay-shell {
+  color-scheme: light;
+  color: #17241f;
+  background: #f7f9f6;
+  --surface: #ffffff;
+  --line: #cdd8cf;
+  --muted: #465a50;
+  --green: #155d43;
+  min-height: 100vh;
+}
+body:has(.replay-shell) { background: #f7f9f6; }
+.dashboard.replay-shell :focus-visible { outline-color: #166f51; }
+.replay-shell .skip-link { background: #fff; }
+.replay-shell .brand-mark { display: none; }
+.replay-shell .site-header { padding-top: 1rem; }
+.historical-replay { font-size: 0.9rem; padding-top: 1.25rem; }
+.replay-heading h2 { font-size: clamp(1.5rem, 3vw, 2rem); letter-spacing: -0.035em; margin: 0; }
+.replay-heading p, .replay-notes, .replay-table-section > p { color: var(--muted); }
+.replay-heading p { margin: 0.4rem 0 1rem; }
+.replay-controls { display: flex; flex-wrap: wrap; gap: 0.7rem 1.25rem; }
+.historical-replay label { display: grid; gap: 0.22rem; font-size: 0.8rem; font-weight: 700; }
+.historical-replay select {
+  min-height: 2.5rem; min-width: 0; max-width: 100%;
+  padding: 0.35rem 0.6rem; border: 1px solid #72887a; border-radius: 0.2rem;
+  background: #fff; color: #17241f; font: inherit; font-size: 0.875rem; font-weight: 500;
+}
+.historical-replay h3 { font-size: 1rem; margin: 0 0 0.5rem; }
+.replay-summary { margin: 1.15rem 0; border-block: 1px solid var(--line); padding-top: 0.7rem; }
+.replay-summary h3 small { color: var(--muted); font-weight: 500; margin-inline-start: 0.4rem; }
+.replay-summary dl { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.replay-summary dl > div { padding: 0.45rem 0.55rem; border-bottom: 3px solid transparent; }
+.replay-summary dl > div.active { border-color: #166f51; background: #e7f2eb; }
+.replay-summary dt { color: var(--muted); font-size: 0.75rem; }
+.replay-summary dd { margin: 0; font-size: 1.2rem; font-weight: 720; font-variant-numeric: tabular-nums; }
+.replay-summary dd small { font-size: 0.75rem; font-weight: 500; }
+.replay-charts {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem;
+  align-items: start; margin-bottom: 1rem;
+}
+.replay-charts figure, .replay-detail { margin: 0; min-width: 0; }
+.replay-charts > figure, .replay-detail { background: #fff; border-top: 2px solid #335c48; padding: 0.7rem; }
+.replay-charts svg { display: block; width: 100%; max-width: 19rem; margin: 0 auto; font-size: 11px; fill: #364b40; }
+.replay-gridline { fill: none; stroke: #cddbd2; stroke-width: 1; }
+.replay-reference { fill: none; stroke: #74867b; stroke-dasharray: 4 4; }
+.replay-point { fill: #4f7865; stroke: #fff; stroke-width: 0.8; }
+.replay-point.selected { fill: #135f43; stroke: #fff; stroke-width: 1.3; }
+.replay-band { stroke: #86b79a; stroke-width: 12; stroke-linecap: round; }
+.replay-final { stroke: #262e3e; stroke-width: 2.5; }
+.replay-charts figcaption { color: var(--muted); font-size: 0.79rem; }
+.replay-detail label { margin-bottom: 0.85rem; }
+.replay-interval-summary { margin: 0; font-variant-numeric: tabular-nums; }
+.replay-table-section > p { margin: 0 0 0.5rem; font-size: 0.8rem; }
+.replay-shell .replay-table table { min-width: 40rem; font-size: 0.8rem; }
+.replay-shell .replay-table th, .replay-shell .replay-table td { padding: 0.45rem 0.55rem; border-bottom-color: #dce5de; }
+.replay-shell .replay-table thead { background: #e2ece5; color: #244536; }
+.replay-shell .replay-table thead th { text-align: end; }
+.replay-shell .replay-table thead th:first-child { text-align: start; }
+.replay-shell .replay-table tbody tr:nth-child(even) { background: #f0f5f0; }
+.replay-shell .replay-table tbody tr:hover { background: #e5efe8; }
+.replay-notes { margin-top: 1.4rem; border-top: 1px solid var(--line); padding-top: 0.8rem; font-size: 0.84rem; }
+.replay-notes ul { padding-inline-start: 1.15rem; }
+.replay-notes a { color: #155d43; }
+.replay-visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+@media (max-width: 42rem) {
+  .replay-charts { grid-template-columns: minmax(0, 1fr); }
+  .replay-summary h3 small { display: block; margin-inline-start: 0; }
+}
