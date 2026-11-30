@@ -32,14 +32,16 @@ function localFile(contents: string) {
 test('compares imported snapshots by club and clears private data', async () => {
   const earlier = fixture(1)
   earlier.clubs.reverse()
-  render(<MonthlyForecast />)
+  const { rerender } = render(<MonthlyForecast />)
   const input = screen.getByLabelText('Import F01 JSON snapshots')
   fireEvent.change(input, { target: { files: [localFile(JSON.stringify(earlier))] } })
-  expect(await screen.findByText(/imported private forecasts/i)).toBeTruthy()
+  expect(await screen.findByText('1 private snapshot loaded')).toBeTruthy()
   expect(screen.getByRole('rowheader', { name: 'Amber FC' })).toBeTruthy()
   expect(screen.queryByText(/synthetic snapshots/i)).toBeNull()
   expect(screen.queryByRole('columnheader', { name: 'Change in expected final points' })).toBeNull()
 
+  rerender(<MonthlyForecast view="history" />)
+  expect(screen.getByText(/import one more snapshot/i)).toBeTruthy()
   fireEvent.change(input, { target: { files: [localFile(JSON.stringify(fixture(0)))] } })
   await screen.findByRole('columnheader', { name: 'Change in expected final points' })
   expect(screen.getAllByRole('rowheader')).toHaveLength(20)
@@ -51,9 +53,18 @@ test('compares imported snapshots by club and clears private data', async () => 
   fireEvent.change(screen.getByLabelText('Compare with'), { target: { value: '' } })
   expect(cells()).toEqual(['11', '82.0', '73–91'])
 
+  rerender(<MonthlyForecast view={null} />)
+  rerender(<MonthlyForecast view="forecast" />)
+  expect(screen.getByText('100 of 380 fixtures played')).toBeTruthy()
+  expect(screen.getByText('Amber FC · 84.0 pts')).toBeTruthy()
+
+  rerender(<MonthlyForecast view="clubs" />)
+  expect(screen.getByRole('heading', { name: 'Amber FC forecast history' })).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Club'), { target: { value: 'birch' } })
+  expect(screen.getByRole('heading', { name: 'Birch FC forecast history' })).toBeTruthy()
+  expect(screen.getByRole('rowheader', { name: '1 Oct 2026' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Clear private snapshots' }))
-  expect(screen.queryByText(/imported private forecasts/i)).toBeNull()
-  expect(Boolean(screen.queryByText(/synthetic snapshots/i))).toBe(__SYNTHETIC_DEMO__)
+  expect(screen.queryByRole('table')).toBeNull()
 })
 
 test('rejects a batch containing a malformed file before displaying any imported data', async () => {
@@ -62,7 +73,7 @@ test('rejects a batch containing a malformed file before displaying any imported
     target: { files: [localFile(JSON.stringify(fixture(0))), localFile('{')] },
   })
   expect((await screen.findByRole('alert')).textContent).toContain('File 2: Invalid JSON.')
-  expect(screen.queryByText(/imported private forecasts/i)).toBeNull()
+  expect(screen.queryByText(/private snapshots? loaded/i)).toBeNull()
 })
 
 test.each([
@@ -79,11 +90,11 @@ test.each([
 })
 
 test('imports multiple files together and rejects duplicate forecast timestamps', async () => {
-  render(<MonthlyForecast />)
+  render(<MonthlyForecast view="history" />)
   const input = screen.getByLabelText('Import F01 JSON snapshots')
   const newest = localFile(JSON.stringify(fixture(0)))
   fireEvent.change(input, { target: { files: [localFile(JSON.stringify(fixture(1))), newest] } })
-  expect(await screen.findByText(/imported private forecasts/i)).toBeTruthy()
+  expect(await screen.findByText('2 private snapshots loaded')).toBeTruthy()
   expect(screen.getByRole('columnheader', { name: 'Change in expected final points' })).toBeTruthy()
   fireEvent.change(input, { target: { files: [newest] } })
   expect((await screen.findByRole('alert')).textContent).toContain('already loaded')
