@@ -1,25 +1,6 @@
-// F01 v1 fields consumed by the dashboard. The examples are wholly fictional.
-export interface MonthlyForecastClub {
-  club_id: string
-  name: string
-  games_played: number
-  remaining_games: number
-  earned_points: number
-  expected_final_earned_points: number
-  points_p05: number
-  points_p95: number
-}
+import type { MonthlyForecastSnapshot } from './monthlyForecast'
 
-interface MonthlyForecastSnapshot {
-  schema_version: 1
-  season: string
-  matches_retrieved_at: string
-  standings_retrieved_at: string
-  completed_fixtures: number
-  remaining_fixtures: number
-  clubs: MonthlyForecastClub[]
-}
-
+// The examples are wholly fictional.
 const names = [
   'Amber', 'Birch', 'Cedar', 'Dale', 'Elm', 'Fern', 'Glade', 'Hazel', 'Ivy', 'Juniper',
   'Kestrel', 'Larch', 'Maple', 'Nettle', 'Oak', 'Pine', 'Quarry', 'Rowan', 'Spruce', 'Thorn',
