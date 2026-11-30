@@ -44,14 +44,10 @@ test('loads forecast history and retrospective evaluation only when their views 
   expect(screen.queryByRole('heading', { name: 'Forecast history' })).toBeNull()
 })
 
-test('exposes the monthly forecast only in synthetic builds', async () => {
+test('opens the local import view alongside the historical dashboard', async () => {
   history.replaceState(null, '', '#monthly')
   render(<App />)
-  if (__SYNTHETIC_DEMO__) {
-    expect(screen.getByRole('link', { name: 'Monthly demo' }).getAttribute('aria-current')).toBe('page')
-    expect(await screen.findByRole('heading', { name: 'Monthly earned-points forecasts' })).toBeTruthy()
-  } else {
-    expect(screen.queryByRole('link', { name: 'Monthly demo' })).toBeNull()
-    expect(await screen.findByText(/verified replay data is unavailable/i)).toBeTruthy()
-  }
+  expect(screen.getByRole('link', { name: 'Monthly forecasts' }).getAttribute('aria-current')).toBe('page')
+  expect(await screen.findByLabelText('Import F01 JSON snapshots')).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Season predictions' })).toBeTruthy()
 })

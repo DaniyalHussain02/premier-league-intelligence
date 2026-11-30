@@ -1,6 +1,6 @@
 # Premier League Intelligence
 
-The React dashboard presents a conditional 2024/25 historical replay with season predictions, club analysis and model performance. The optional monthly demo compares fictional snapshots in the F01 format side by side. It shows earned points at retrieval, expected final earned points and the 5th–95th simulation percentiles.
+The React dashboard presents a conditional 2024/25 historical replay with season predictions, club analysis and model performance. The monthly dashboard compares privately imported F01 snapshots side by side and shows the change in expected final points. The optional synthetic build also includes fictional examples. It shows earned points at retrieval, expected final earned points and the 5th–95th simulation percentiles.
 
 ## Architecture and evaluation
 
@@ -20,7 +20,11 @@ npm ci --ignore-scripts --no-audit --engine-strict
 SYNTHETIC_DEMO=1 HISTORICAL_REPLAY=1 npm run dev
 ```
 
-Open **Monthly demo** to select two forecast dates. For the standard build and checks, run the following from `frontend/`.
+Open **Monthly forecasts** in either build. Choose **Import F01 JSON snapshots** and select one or more locally generated files. Select two forecast dates to see the change in expected final points (selected minus comparison). Files in a comparison must share a season and club IDs and have distinct forecast timestamps. The picker accepts up to 48 snapshots at a time, with a 256 KiB limit per file.
+
+Imported forecasts are labeled **Imported private forecasts** and replace the fictional examples in the view. Files are read locally and held in memory only. Clear them with **Clear private snapshots**, leave the monthly view, or reload the page. Imports make no network requests and use no browser storage. Validation checks the document and its internal consistency. Import files from a source you trust.
+
+For the standard build and checks, run the following from `frontend/`.
 
 ```sh
 npm run test -- --run
