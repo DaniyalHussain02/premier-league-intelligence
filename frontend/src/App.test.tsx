@@ -25,7 +25,7 @@ test('lands on the private import screen with the product navigation', () => {
   render(<App />)
   expect(screen.getByRole('heading', { level: 1, name: 'Football Intelligence' })).toBeTruthy()
   expect(screen.getByRole('heading', { level: 2, name: 'Season Forecast' })).toBeTruthy()
-  expect(screen.getByLabelText('Import F01 JSON snapshots')).toBeTruthy()
+  expect(screen.getByLabelText('Import F01 or F06 JSON snapshots')).toBeTruthy()
   expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
     'Skip to content', 'Season Forecast', 'Club Analytics', 'Forecast History', 'Model Performance', 'Methodology',
   ])
