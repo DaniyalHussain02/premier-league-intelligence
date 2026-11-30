@@ -22,7 +22,7 @@ test('renders the dashboard heading', async () => {
   render(<App />)
   expect(screen.getByRole('heading', {
     level: 1,
-    name: 'Premier League Intelligence Platform',
+    name: 'Football Intelligence',
   })).toBeTruthy()
   expect(await screen.findByText(/verified replay data is unavailable/i)).toBeTruthy()
 })
@@ -35,7 +35,7 @@ test('loads forecast history and retrospective evaluation only when their views 
     history.replaceState(null, '', hash)
     window.dispatchEvent(new HashChangeEvent('hashchange'))
   })
-  navigate('#history')
+  navigate('#demo-history')
   expect(await screen.findByRole('heading', { name: 'Forecast history' })).toBeTruthy()
   expect(loadBacktestIndex).not.toHaveBeenCalled()
   navigate('#methodology')

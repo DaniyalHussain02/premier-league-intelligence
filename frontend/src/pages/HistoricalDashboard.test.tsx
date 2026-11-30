@@ -41,37 +41,61 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('renders all six selections and positions chart marks by earned-points values', async () => {
+test('orders all six season tables by expected points without assigning ranks', async () => {
   const fixture = document()
+  for (const run of fixture.checkpoints) run.clubs[5].expected_final_earned_points += 4
   const fetch = respond(fixture)
   render(<HistoricalDashboard />)
   await screen.findByRole('table')
-  expect(fetch.mock.calls).toHaveLength(1)
   expect(fetch).toHaveBeenCalledWith('/data/research/replay-2024-25.json',
     expect.objectContaining({ mode: 'same-origin', credentials: 'omit', redirect: 'error' }))
-  fireEvent.change(screen.getByLabelText('Highlight club'), { target: { value: 'club-5' } })
+  expect(screen.getByText(/not predicted ranks/i)).toBeTruthy()
+  expect(screen.queryByRole('img')).toBeNull()
   for (const run of fixture.checkpoints) {
     fireEvent.change(screen.getByLabelText('Checkpoint'), { target: { value: run.date } })
     fireEvent.change(screen.getByLabelText('Assumed result delay'), { target: { value: run.buffer_days } })
+    const rows = within(screen.getByRole('table')).getAllByRole('row')
+    expect(rows).toHaveLength(21)
+    expect(within(rows[1]).getByRole('rowheader').textContent).toBe('Test club 5')
     const club = run.clubs[5]
-    const table = screen.getByRole('table')
-    expect(within(table).getAllByRole('row')).toHaveLength(21)
-    const row = within(table).getByRole('row', { name: /Test club 5 / })
-    expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
-      String(club.played), '20', club.expected_final_earned_points.toFixed(1), '55–80', '65',
-      `${club.expected_final_earned_points > 65 ? '+' : ''}${(club.expected_final_earned_points - 65).toFixed(1)}`,
+    expect(within(rows[1]).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
+      club.expected_final_earned_points.toFixed(1), '55–80', String(club.played), '20', '65',
     ])
-    const scatter = screen.getByRole('img', { name: /Expected versus final earned points/ })
-    expect(scatter.querySelectorAll('circle')).toHaveLength(20)
-    expect(Number(scatter.querySelector('.selected')?.getAttribute('cy')))
-      .toBeCloseTo(260 - club.expected_final_earned_points / 114 * 250)
-    const interval = screen.getByRole('img', { name: /Test club 5, 5th to 95th percentile/ })
-    expect(Number(interval.querySelector('.replay-band')?.getAttribute('x1')))
-      .toBeCloseTo(35 + 55 / 114 * 250)
-    expect(Number(interval.querySelector('.replay-final')?.getAttribute('x1')))
-      .toBeCloseTo(35 + 65 / 114 * 250)
-    expect(screen.getByText(`${Math.abs(club.expected_final_earned_points - 65).toFixed(1)}`, { selector: 'dd' })).toBeTruthy()
   }
+})
+
+test('club history compares both assumptions across all three checkpoints', async () => {
+  const fixture = document()
+  respond(fixture)
+  render(<HistoricalDashboard view="clubs" />)
+  await screen.findByRole('table')
+  fireEvent.change(screen.getByLabelText('Club'), { target: { value: 'club-5' } })
+  const history = screen.getByRole('img', { name: /over three checkpoints for Test club 5/ })
+  expect(history.querySelectorAll('polyline')).toHaveLength(2)
+  expect(history.querySelectorAll('circle')).toHaveLength(6)
+  const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+  expect(rows.map((row) => within(row).getAllByRole('cell')[3].textContent))
+    .toEqual(fixture.checkpoints.map((run) => run.clubs[5].expected_final_earned_points.toFixed(1)))
+  const interval = screen.getByRole('img', { name: /Test club 5, 5th to 95th percentile/ })
+  expect(Number(interval.querySelector('.replay-band')?.getAttribute('x1')))
+    .toBeCloseTo(35 + 55 / 114 * 250)
+  expect(Number(interval.querySelector('.replay-final')?.getAttribute('x1')))
+    .toBeCloseTo(35 + 65 / 114 * 250)
+})
+
+test('model performance compares MAE for each delay and plots the selected checkpoint', async () => {
+  const fixture = document()
+  respond(fixture)
+  render(<HistoricalDashboard view="performance" />)
+  await screen.findByRole('table')
+  const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+  expect(rows.flatMap((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent)))
+    .toEqual(fixture.checkpoints.map((run) => Math.abs(run.clubs[0].expected_final_earned_points - 65).toFixed(1)))
+  fireEvent.change(screen.getByLabelText('Assumed result delay'), { target: { value: 7 } })
+  const scatter = screen.getByRole('img', { name: /Expected versus final earned points/ })
+  expect(scatter.querySelectorAll('circle')).toHaveLength(20)
+  expect(Number(scatter.querySelector('.selected')?.getAttribute('cy')))
+    .toBeCloseTo(260 - fixture.checkpoints[1].clubs[0].expected_final_earned_points / 114 * 250)
 })
 
 test.each([

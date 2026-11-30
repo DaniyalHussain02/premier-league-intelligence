@@ -7,9 +7,12 @@ const ProbabilityHistory = lazy(() => import('./components/ProbabilityHistory'))
 const Methodology = lazy(() => import('./pages/Methodology'))
 
 function currentView() {
-  if (location.hash === '#history') return 'history'
+  if (location.hash === '#demo-history') return 'demo-history'
   if (location.hash === '#methodology') return 'methodology'
   if (location.hash === '#forecast') return 'forecast'
+  if (location.hash === '#history') return __HISTORICAL_REPLAY__ ? 'clubs' : 'demo-history'
+  if (__HISTORICAL_REPLAY__ && location.hash === '#clubs') return 'clubs'
+  if (__HISTORICAL_REPLAY__ && location.hash === '#performance') return 'performance'
   return __HISTORICAL_REPLAY__ ? 'replay' : 'forecast'
 }
 
@@ -23,31 +26,38 @@ export function App() {
   }, [])
 
   return (
-    <div className={view === 'replay' ? 'dashboard replay-shell' : 'dashboard'}>
+    <div className="dashboard">
       <a className="skip-link" href="#main-content" onClick={(event) => {
         event.preventDefault()
         document.getElementById('main-content')?.focus()
       }}>Skip to content</a>
       <header className="site-header">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>
-          <h1>Premier League <span>Intelligence Platform</span></h1>
-        </div>
-        {__SYNTHETIC_DEMO__ && view !== 'replay' && <span className="demo-badge">Synthetic Demo</span>}
+        <div className="brand"><h1>Football Intelligence</h1></div>
+        {__SYNTHETIC_DEMO__ && (view === 'forecast' || view === 'demo-history') && <span className="demo-badge">Synthetic Demo</span>}
         <nav aria-label="Forecast views">
-          {__HISTORICAL_REPLAY__ && <a href="#replay" aria-current={view === 'replay' ? 'page' : undefined}>Historical replay</a>}
-          <a href="#forecast" aria-current={view === 'forecast' ? 'page' : undefined}>
-            {__SYNTHETIC_DEMO__ && __HISTORICAL_REPLAY__ ? 'Synthetic demo' : 'Current forecast'}
-          </a>
-          <a href="#history" aria-current={view === 'history' ? 'page' : undefined}>Forecast history</a>
+          {__HISTORICAL_REPLAY__ && <>
+            <a href="#replay" aria-current={view === 'replay' ? 'page' : undefined}>Season predictions</a>
+            <a href="#clubs" aria-current={view === 'clubs' ? 'page' : undefined}>Club analytics</a>
+            <a href="#performance" aria-current={view === 'performance' ? 'page' : undefined}>Model performance</a>
+          </>}
           <a href="#methodology" aria-current={view === 'methodology' ? 'page' : undefined}>Methodology</a>
+          <a href="#forecast" className={__HISTORICAL_REPLAY__ ? 'secondary-nav' : undefined}
+            aria-current={view === 'forecast' || (__HISTORICAL_REPLAY__ && view === 'demo-history') ? 'page' : undefined}>
+            {__SYNTHETIC_DEMO__ && __HISTORICAL_REPLAY__ ? 'Technical demo' : 'Current forecast'}
+          </a>
+          {!__HISTORICAL_REPLAY__ && <a href="#demo-history" aria-current={view === 'demo-history' ? 'page' : undefined}>Forecast history</a>}
         </nav>
       </header>
       <main id="main-content" tabIndex={-1}>
         <Suspense fallback={<p role="status">Loading view…</p>}>
-          {__HISTORICAL_REPLAY__ && view === 'replay' && <HistoricalDashboard />}
-          {view === 'forecast' && <Dashboard />}
-          {view === 'history' && <ProbabilityHistory />}
+          {__HISTORICAL_REPLAY__ && (view === 'replay' || view === 'clubs' || view === 'performance') && <HistoricalDashboard view={view} />}
+          {(view === 'forecast' || view === 'demo-history') && <>
+            {__HISTORICAL_REPLAY__ && <nav className="demo-views" aria-label="Technical demo views">
+              <a href="#forecast" aria-current={view === 'forecast' ? 'page' : undefined}>Demo forecast</a>
+              <a href="#demo-history" aria-current={view === 'demo-history' ? 'page' : undefined}>Demo history</a>
+            </nav>}
+            {view === 'forecast' ? <Dashboard /> : <ProbabilityHistory />}
+          </>}
           {view === 'methodology' && <Methodology />}
         </Suspense>
       </main>

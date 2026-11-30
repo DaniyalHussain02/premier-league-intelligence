@@ -69,38 +69,18 @@ export default function Methodology() {
   return (
     <section aria-labelledby="methodology-heading">
       <div className="view-heading"><h2 id="methodology-heading">Methodology</h2></div>
-      <div className="method-grid">
-        <section className="panel">
-          <h3>Team strength</h3>
-          <p>{__SYNTHETIC_DEMO__
-            ? 'Fictional match results update Elo ratings.'
-            : 'Verified match results update Elo ratings.'} An Elo–Poisson model
-            uses those ratings to estimate match score probabilities.</p>
-        </section>
-        <section className="panel">
-          <h3>Season simulations</h3>
-          <p>Repeated simulations of remaining fixtures estimate finishing positions,
-            title chances, and relegation chances. Projected points are averages across trials.</p>
-        </section>
-        <section className="panel">
-          <h3>Representative table</h3>
-          <p>Each club gets one unique finishing position. The assignment maximizes the sum
-            of finishing-position probabilities across all clubs.</p>
-        </section>
-        <section className="panel">
-          <h3>Uncertainty and coverage</h3>
-          <p>Forecasts depend on source coverage, result availability at the data cutoff,
-            and model assumptions. One evaluation cannot establish performance in other seasons.</p>
-        </section>
-      </div>
+      <dl className="football-method">
+        <div><dt>Which results go in?</dt><dd>At each 2024/25 checkpoint, we use results dated at least two or seven calendar days earlier. That delay is an assumption about when results could have been available.</dd></div>
+        <div><dt>How do we rate clubs?</dt><dd>Clubs gain strength when they do better than expected. The model uses those ratings and home advantage to estimate goals for each remaining match.</dd></div>
+        <div><dt>What do the points mean?</dt><dd>We play out the remaining fixtures many times. Expected points are the average final points across those runs. The interval runs from the 5th to the 95th percentile. Points are earned on the pitch, before any official adjustments.</dd></div>
+        <div><dt>How close were the forecasts?</dt><dd>We compare expected points with the final points calculated from the archive. The replay uses the eventual fixture pairings and cannot establish what was known on the checkpoint dates.{__HISTORICAL_REPLAY__ && <> <a href="#performance">See model performance</a>.</>}</dd></div>
+      </dl>
       <section className="retrospective-report" aria-labelledby="retrospective-heading">
         <h3 id="retrospective-heading">Retrospective evaluation</h3>
         <p>{__SYNTHETIC_DEMO__
-          ? 'This demo includes no historical results or model evaluation scores.'
-          : 'These reports evaluate reconstructed predictions from completed seasons using information available at each historical cutoff. Live published forecasts are available in Forecast history.'}</p>
-        <p>The multiclass Brier score averages the summed squared probability errors for home win, draw,
-          and away win across the same matches. Scores range from 0 to 2, with lower scores indicating
-          better predictions on that sample.</p>
+          ? 'The separate technical demo uses fictional clubs and results.'
+          : 'These reports evaluate reconstructed predictions from completed seasons using information available at each historical cutoff. The season replay is shown separately.'}</p>
+        <p>A Brier score measures how close match-outcome probabilities were to what happened. Lower is better on the same set of matches.</p>
         {state.status === 'loading' && <p role="status">Loading retrospective reports…</p>}
         {state.status === 'unavailable' &&
           <p role="status">Retrospective reports could not be loaded.</p>}
