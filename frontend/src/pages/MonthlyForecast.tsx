@@ -1,7 +1,8 @@
 import { useState, type ChangeEvent } from 'react'
 import { StatusBanner } from '../components/StatusBanner'
-import { combineMonthlyForecasts, parseMonthlyForecast, type MonthlyForecastClub,
-  type MonthlyForecastSnapshot } from '../lib/monthlyForecast'
+import { combineMonthlyForecasts, parsePrivateForecast, rankingEvents,
+  type ConditionalClub, type ConditionalSnapshot, type ParsedMonthlyForecast,
+  type MonthlyForecastClub, type MonthlyForecastSnapshot, type ProbabilityBounds } from '../lib/monthlyForecast'
 import '../styles/replay.css'
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', {
@@ -28,11 +29,36 @@ function points(club: MonthlyForecastClub) {
   ]
 }
 
+function percent(value: number) {
+  return `${(value * 100).toFixed(2)}%`
+}
+
+function probabilityText({ lower, upper }: ProbabilityBounds) {
+  return lower === upper ? percent(lower) : `${percent(lower)}–${percent(upper)}`
+}
+
+const signedPercentagePoints = new Intl.NumberFormat('en', {
+  signDisplay: 'exceptZero', maximumFractionDigits: 2,
+})
+
+function probabilityChange(current: ProbabilityBounds, previous: ProbabilityBounds) {
+  const lower = Math.round((current.lower - previous.upper) * 10000) / 100
+  const upper = Math.round((current.upper - previous.lower) * 10000) / 100
+  return lower === upper
+    ? `${signedPercentagePoints.format(lower)} pp`
+    : `${signedPercentagePoints.format(lower)} to ${signedPercentagePoints.format(upper)} pp`
+}
+
 const headings = { forecast: 'Season Forecast', clubs: 'Club Analytics', history: 'Forecast History' }
 type PrivateView = keyof typeof headings
 
 export default function MonthlyForecast({ view = 'forecast' }: { view?: PrivateView | null }) {
-  const [imported, setImported] = useState<MonthlyForecastSnapshot[]>([])
+  const [library, setLibrary] = useState<{
+    imported: ParsedMonthlyForecast[]; conditional: ConditionalSnapshot[]
+  }>({ imported: [], conditional: [] })
+  const { imported, conditional } = library
+  const rankings = new Map(conditional.map((snapshot) => [snapshot.pairingKey, snapshot]))
+  const matchedCount = imported.filter((snapshot) => rankings.has(snapshot.pairingKey)).length
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const latest = imported[0]
@@ -45,18 +71,26 @@ export default function MonthlyForecast({ view = 'forecast' }: { view?: PrivateV
     setLoading(true)
     setError('')
     try {
-      if (files.length + imported.length > 48) throw new Error('Load up to 48 snapshots at a time.')
-      const batch: MonthlyForecastSnapshot[] = []
+      if (files.length + imported.length + conditional.length > 96) throw new Error('Load up to 96 forecast files at a time.')
+      const points = [...imported]
+      const probabilities = [...conditional]
       for (const [index, file] of files.entries()) {
-        if (file.size > 256 * 1024) throw new Error(`File ${index + 1} exceeds 256 KiB.`)
+        if (file.size > 512 * 1024) throw new Error(`File ${index + 1} exceeds 512 KiB.`)
         const text = await file.text().catch(() => { throw new Error(`File ${index + 1} could not be read.`) })
         try {
-          batch.push(parseMonthlyForecast(text))
+          const item = parsePrivateForecast(text)
+          if (item.kind === 'points') points.push(item.snapshot)
+          else probabilities.push(item.snapshot)
         } catch (reason) {
           throw new Error(`File ${index + 1}: ${reason instanceof Error ? reason.message : 'Invalid snapshot.'}`)
         }
       }
-      setImported(combineMonthlyForecasts([...imported, ...batch]))
+      const snapshots = combineMonthlyForecasts(points)
+      if (snapshots.length > 48 || probabilities.length > 48) throw new Error('Load up to 48 snapshots of each type.')
+      if (new Set(probabilities.map((snapshot) => snapshot.pairingKey)).size !== probabilities.length) {
+        throw new Error('An F06 snapshot with that observation and model is already loaded.')
+      }
+      setLibrary({ imported: snapshots, conditional: probabilities })
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Import failed.')
     } finally {
@@ -76,28 +110,31 @@ export default function MonthlyForecast({ view = 'forecast' }: { view?: PrivateV
         {!latest && <>
           <h3>Open a private forecast</h3>
           <p>Choose an F01 forecast JSON file to see projected points and simulation intervals.
-            Add a second snapshot from the same season to compare forecasts.</p>
+            Add a matching F06 file for conditional probabilities, or a second forecast from the same season to compare dates.</p>
           <p>Files stay in this tab’s memory and clear on reload.</p>
         </>}
         <div className="replay-controls">
-          <label>Import F01 JSON snapshots
+          <label>Import F01 or F06 JSON snapshots
             <input type="file" accept=".json,application/json" multiple disabled={loading} onChange={importFiles} />
           </label>
-          {latest && <button type="button" disabled={loading} onClick={() => {
-            setImported([])
+          {(latest || conditional.length > 0) && <button type="button" disabled={loading} onClick={() => {
+            setLibrary({ imported: [], conditional: [] })
             setError('')
           }}>Clear private snapshots</button>}
         </div>
         {latest && <p role="status">{imported.length} private {imported.length === 1 ? 'snapshot' : 'snapshots'} loaded</p>}
+        {conditional.length > 0 && <p role="status">{matchedCount} of {conditional.length} F06 snapshots matched.
+          {matchedCount < conditional.length && ' Unmatched F06 files need an F01 snapshot with identical observation and model metadata.'}</p>}
         {loading && <StatusBanner>Reading local snapshots…</StatusBanner>}
         {error && <p role="alert">{error}</p>}
       </div>
-      {view === 'forecast' && latest && <SeasonForecast snapshot={latest} />}
+      {matchedCount > 0 && <p>Conditional estimates assume zero points adjustments. Top four means positions 1–4.</p>}
+      {view === 'forecast' && latest && <SeasonForecast snapshot={latest} ranking={rankings.get(latest.pairingKey)} />}
       {view === 'clubs' && (latest
-        ? <ClubForecast snapshots={imported} />
+        ? <ClubForecast snapshots={imported} rankings={rankings} />
         : <StatusBanner>Import a snapshot to explore a club’s points forecast.</StatusBanner>)}
       {view === 'history' && (imported.length >= 2
-        ? <ForecastComparison key={imported.length} snapshots={imported} />
+        ? <ForecastComparison key={imported.length} snapshots={imported} rankings={rankings} />
         : <StatusBanner>Forecast comparisons need two snapshots from the same season. Import {latest ? 'one more snapshot' : 'two snapshots'} to get started.</StatusBanner>)}
     </section>
   )
@@ -107,25 +144,31 @@ function orderByProjection(a: MonthlyForecastClub, b: MonthlyForecastClub) {
   return b.expected_final_earned_points - a.expected_final_earned_points || a.name.localeCompare(b.name)
 }
 
-function PointsTable({ label, firstColumn, rows }: {
+function PointsTable({ label, firstColumn, rows, ranking }: {
   label: string
   firstColumn: string
   rows: { key: string; label: string; club: MonthlyForecastClub }[]
+  ranking?: ConditionalSnapshot
 }) {
   return (
     <div className="replay-table table-scroll points-table" role="region" aria-label={label} tabIndex={0}>
       <table>
         <thead><tr><th scope="col">{firstColumn}</th><th scope="col">Current pts</th>
-          <th scope="col">Projected pts</th><th scope="col">90% interval</th></tr></thead>
+          <th scope="col">Projected pts</th><th scope="col">90% interval</th>
+          {ranking && rankingEvents.map(({ id, label }) => <th key={id} scope="col">{label}</th>)}</tr></thead>
         <tbody>{rows.map(({ key, label, club }) => (
-          <tr key={key}><th scope="row">{label}</th>{points(club)}</tr>
+          <tr key={key}><th scope="row">{label}</th>{points(club)}
+            {ranking && rankingEvents.map(({ id }) => (
+              <td key={id}>{probabilityText(ranking.clubs.get(club.club_id)!.probability_bounds[id])}</td>
+            ))}
+          </tr>
         ))}</tbody>
       </table>
     </div>
   )
 }
 
-function SeasonForecast({ snapshot }: { snapshot: MonthlyForecastSnapshot }) {
+function SeasonForecast({ snapshot, ranking }: { snapshot: MonthlyForecastSnapshot; ranking?: ConditionalSnapshot }) {
   const clubs = [...snapshot.clubs].sort(orderByProjection)
   const top = clubs[0].expected_final_earned_points
   const leaders = clubs.filter((club) => club.expected_final_earned_points === top)
@@ -141,17 +184,21 @@ function SeasonForecast({ snapshot }: { snapshot: MonthlyForecastSnapshot }) {
       <section className="replay-table-section">
         <h3>Projected final earned points</h3>
         <p>Sorted by projected points. Points exclude official adjustments. Intervals span the 5th to 95th simulation percentile.</p>
-        <PointsTable label="Season forecast by club" firstColumn="Club"
+        <PointsTable label="Season forecast by club" firstColumn="Club" ranking={ranking}
           rows={clubs.map((club) => ({ key: club.club_id, label: club.name, club }))} />
       </section>
     </>
   )
 }
 
-function ClubForecast({ snapshots }: { snapshots: MonthlyForecastSnapshot[] }) {
+type Rankings = ReadonlyMap<string, ConditionalSnapshot>
+
+function ClubForecast({ snapshots, rankings }: { snapshots: ParsedMonthlyForecast[]; rankings: Rankings }) {
   const clubs = [...snapshots[0].clubs].sort((a, b) => a.name.localeCompare(b.name))
   const [clubId, setClubId] = useState('')
   const selected = clubs.find((club) => club.club_id === clubId) ?? clubs[0]
+  const rankedSnapshot = snapshots.find((snapshot) => rankings.has(snapshot.pairingKey))
+  const ranking = rankedSnapshot && rankings.get(rankedSnapshot.pairingKey)
   const rows = snapshots.flatMap((snapshot) => {
     const club = snapshot.clubs.find((club) => club.club_id === selected.club_id)
     return club ? [{ key: snapshot.matches_retrieved_at, label: snapshotLabel(snapshot, snapshots), club }] : []
@@ -170,6 +217,9 @@ function ClubForecast({ snapshots }: { snapshots: MonthlyForecastSnapshot[] }) {
         <div><dt>Projected final earned points</dt><dd>{selected.expected_final_earned_points.toFixed(1)}</dd></div>
         <div><dt>90% simulation interval</dt><dd>{selected.points_p05}–{selected.points_p95}</dd></div>
       </dl>
+      {rankedSnapshot && ranking && <ClubPositions
+        club={ranking.clubs.get(selected.club_id)!} trials={ranking.trials}
+        date={snapshotLabel(rankedSnapshot, snapshots)} />}
       <section className="replay-table-section">
         <h3>{selected.name} forecast history</h3>
         <PointsTable label={`${selected.name} forecast history`} firstColumn="Forecast date" rows={rows} />
@@ -178,11 +228,38 @@ function ClubForecast({ snapshots }: { snapshots: MonthlyForecastSnapshot[] }) {
   )
 }
 
-function ForecastComparison({ snapshots }: { snapshots: MonthlyForecastSnapshot[] }) {
+function ClubPositions({ club, trials, date }: { club: ConditionalClub; trials: number; date: string }) {
+  return (
+    <section className="replay-table-section">
+      <h3>Conditional finishing positions</h3>
+      <p>{date}. A shared range shows positions occupied by tied clubs.</p>
+      <dl className="forecast-metadata private-forecast-summary">
+        {rankingEvents.map(({ id, label }) => (
+          <div key={id}><dt>{label}</dt><dd>{probabilityText(club.probability_bounds[id])}</dd></div>
+        ))}
+      </dl>
+      <div className="replay-table table-scroll points-table" role="region" aria-label="Finishing-position distribution" tabIndex={0}>
+        <table>
+          <thead><tr><th scope="col">Position</th><th scope="col">Trials</th><th scope="col">Probability</th></tr></thead>
+          <tbody>{club.position_distribution.map(({ first, last, trials: count }) => (
+            <tr key={`${first}-${last}`}>
+              <th scope="row">{first === last ? first : `${first}–${last} (shared)`}</th>
+              <td>{count.toLocaleString('en-GB')}</td><td>{percent(count / trials)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+function ForecastComparison({ snapshots, rankings }: { snapshots: ParsedMonthlyForecast[]; rankings: Rankings }) {
   const [selected, setSelected] = useState(0)
   const [comparison, setComparison] = useState<number | null>(snapshots.length > 1 ? 1 : null)
   const primary = snapshots[selected]
   const previous = comparison === null ? undefined : snapshots[comparison]
+  const currentRanking = rankings.get(primary.pairingKey)
+  const previousRanking = previous && rankings.get(previous.pairingKey)
   const previousById = new Map(previous?.clubs.map((club) => [club.club_id, club]))
   const clubs = [...primary.clubs].sort(orderByProjection)
   const label = (snapshot: MonthlyForecastSnapshot) => snapshotLabel(snapshot, snapshots)
@@ -242,6 +319,41 @@ function ForecastComparison({ snapshots }: { snapshots: MonthlyForecastSnapshot[
           </tbody>
         </table>
       </div>
+      {currentRanking && previousRanking && <ProbabilityComparison
+        clubs={clubs} current={currentRanking} previous={previousRanking} />}
+      {previous && (currentRanking || previousRanking) && !(currentRanking && previousRanking) &&
+        <StatusBanner>Import a matching F06 snapshot for both selected dates to compare probabilities.</StatusBanner>}
     </>
+  )
+}
+
+
+function ProbabilityComparison({ clubs, current, previous }: {
+  clubs: MonthlyForecastClub[]; current: ConditionalSnapshot; previous: ConditionalSnapshot
+}) {
+  return (
+    <section className="replay-table-section">
+      <h3>Conditional probability changes</h3>
+      <p>Each cell shows comparison → selected. Changes are in percentage points (pp) and allow for unresolved ties in either forecast.</p>
+      <div className="replay-table table-scroll" role="region" aria-label="Probability comparison by club" tabIndex={0}>
+        <table>
+          <thead><tr><th scope="col">Club</th>
+            {rankingEvents.map(({ id, label }) => <th key={id} scope="col">{label}</th>)}
+          </tr></thead>
+          <tbody>{clubs.map(({ club_id, name }) => (
+            <tr key={club_id}><th scope="row">{name}</th>
+              {rankingEvents.map(({ id }) => {
+                const before = previous.clubs.get(club_id)!.probability_bounds[id]
+                const after = current.clubs.get(club_id)!.probability_bounds[id]
+                return <td key={id}>
+                  {probabilityText(before)} → {probabilityText(after)}<br />
+                  <strong>{probabilityChange(after, before)}</strong>
+                </td>
+              })}
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </section>
   )
 }

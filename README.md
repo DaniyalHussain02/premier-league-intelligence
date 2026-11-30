@@ -20,7 +20,9 @@ npm ci --ignore-scripts --no-audit --engine-strict
 npm run dev
 ```
 
-In **Season Forecast**, choose **Import F01 JSON snapshots** and select one or more locally generated files. Season Forecast and Club Analytics show the latest snapshot. In **Forecast History**, choose two dates to compare projected points. Files must share a season and club IDs and have distinct forecast timestamps. The picker accepts up to 48 snapshots at a time, with a 256 KiB limit per file.
+In **Season Forecast**, choose **Import F01 or F06 JSON snapshots** and select one or more locally generated files. Season Forecast and Club Analytics show the latest snapshot. In **Forecast History**, choose two dates to compare projected points. Files must share a season and club IDs and have distinct forecast timestamps. The picker accepts up to 48 files per schema, with a 512 KiB limit per file.
+
+Import F06 alongside F01 to see conditional title, top-four and relegation bounds. Files pair only when the observation timestamps, season, club IDs, fixture counts, historical provenance and model settings match. The conditional estimates assume zero points adjustments and preserve shared finishing positions. Top four means positions 1–4. Comparing two paired dates also shows a change range in percentage points.
 
 The app reads files locally and shares them across views in this tab’s memory. Use **Clear private snapshots** or reload the page to remove them. Imports make no network requests and use no browser storage. Validation checks internal consistency. Import files from a source you trust.
 
