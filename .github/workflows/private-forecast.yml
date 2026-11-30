@@ -1,0 +1,51 @@
+name: Private earned-points forecast
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: private-forecast
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: 'python -m pip install --require-hashes --only-binary=:all: -r engine/requirements.lock'
+      - name: Retrieve pinned historical inputs
+        shell: bash
+        run: |
+          umask 077
+          mkdir "$RUNNER_TEMP/f01-history"
+          revision=9ee7a0c351805c99cc334478a9bf04b7d0432fec
+          for season in 2021-22 2022-23 2023-24 2024-25; do
+            curl --fail --silent --show-error --max-time 15 --max-filesize 524288 \
+              "https://raw.githubusercontent.com/openfootball/england/$revision/$season/1-premierleague.txt" \
+              -o "$RUNNER_TEMP/f01-history/$season.txt"
+          done
+      - name: Generate private forecast on runner
+        shell: bash
+        env:
+          FOOTBALL_DATA_API_KEY: ${{ secrets.FOOTBALL_DATA_API_KEY }}
+          PYTHONPATH: engine/src
+        run: |
+          if [[ -z "$FOOTBALL_DATA_API_KEY" ]]; then
+            echo "::error::Configure FOOTBALL_DATA_API_KEY in the private-forecast environment."
+            exit 1
+          fi
+          umask 077
+          output=$(mktemp -d "$RUNNER_TEMP/f01-output.XXXXXX")
+          trap 'rm -rf -- "$output"' EXIT
+          if ! python -m pl_intel.private_forecast --historical-dir "$RUNNER_TEMP/f01-history" \
+            --output-dir "$output" > /dev/null 2>&1; then
+            echo "::error::Private forecast failed. Check provider access and input reconciliation in a trusted local run."
+            exit 1
+          fi
+          echo "Private forecast generated successfully."

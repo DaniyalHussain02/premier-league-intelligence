@@ -4,9 +4,11 @@ import './styles/dashboard.css'
 
 const HistoricalDashboard = lazy(() => import('./pages/HistoricalDashboard'))
 const ProbabilityHistory = lazy(() => import('./components/ProbabilityHistory'))
+const MonthlyForecast = __SYNTHETIC_DEMO__ ? lazy(() => import('./pages/MonthlyForecast')) : null
 const Methodology = lazy(() => import('./pages/Methodology'))
 
 function currentView() {
+  if (__SYNTHETIC_DEMO__ && location.hash === '#monthly') return 'monthly'
   if (location.hash === '#demo-history') return 'demo-history'
   if (location.hash === '#methodology') return 'methodology'
   if (location.hash === '#forecast') return 'forecast'
@@ -40,6 +42,7 @@ export function App() {
             <a href="#clubs" aria-current={view === 'clubs' ? 'page' : undefined}>Club analytics</a>
             <a href="#performance" aria-current={view === 'performance' ? 'page' : undefined}>Model performance</a>
           </>}
+          {__SYNTHETIC_DEMO__ && <a href="#monthly" aria-current={view === 'monthly' ? 'page' : undefined}>Monthly demo</a>}
           <a href="#methodology" aria-current={view === 'methodology' ? 'page' : undefined}>Methodology</a>
           <a href="#forecast" className={__HISTORICAL_REPLAY__ ? 'secondary-nav' : undefined}
             aria-current={view === 'forecast' || (__HISTORICAL_REPLAY__ && view === 'demo-history') ? 'page' : undefined}>
@@ -58,6 +61,7 @@ export function App() {
             </nav>}
             {view === 'forecast' ? <Dashboard /> : <ProbabilityHistory />}
           </>}
+          {MonthlyForecast && view === 'monthly' && <MonthlyForecast />}
           {view === 'methodology' && <Methodology />}
         </Suspense>
       </main>
