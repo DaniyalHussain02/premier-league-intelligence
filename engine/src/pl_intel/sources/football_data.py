@@ -30,6 +30,7 @@ from pl_intel.schemas import (
 
 PROVIDER = "football-data-org"
 _ENDPOINT = "https://api.football-data.org/v4/competitions/PL/matches"
+_PRIVATE_RESOURCES = {"matches", "standings"}
 _TIMEOUT = 10
 _REQUEST_BUDGET = 45
 _WORKER_LOCK = Lock()
@@ -89,8 +90,15 @@ def _read_body(response) -> bytes:
     raise SourceError("football-data.org response exceeds the size limit")
 
 
-def _request_once(year: int, token: str, opener) -> tuple[int, str | None, bytes]:
-    request = Request(f"{_ENDPOINT}?season={year}", headers={"X-Auth-Token": token})
+def _request_once(
+    year: int, token: str, opener, resource: str = "matches"
+) -> tuple[int, str | None, bytes]:
+    if resource not in _PRIVATE_RESOURCES:
+        raise SourceError("Unsupported football-data.org endpoint")
+    endpoint = _ENDPOINT.removesuffix("/matches")
+    request = Request(
+        f"{endpoint}/{resource}?season={year}", headers={"X-Auth-Token": token}
+    )
     try:
         with opener.open(request, timeout=_TIMEOUT) as response:
             return 200, None, _read_body(response)
@@ -107,7 +115,7 @@ def _worker_main() -> None:
     token = sys.stdin.read()
     try:
         status, retry_after, body = _request_once(
-            int(sys.argv[1]), token, build_opener(_NoRedirect())
+            int(sys.argv[1]), token, build_opener(_NoRedirect()), *sys.argv[2:]
         )
     except SourceError:
         status, retry_after, body = -1, None, b""
@@ -164,13 +172,17 @@ def _read_worker(worker: subprocess.Popen, token: str, deadline: float) -> bytes
 
 
 def _run_attempt(
-    year: int, token: str, deadline: float
+    year: int, token: str, deadline: float, resource: str = "matches"
 ) -> tuple[int, str | None, bytes]:
     environment = os.environ.copy()
     environment.pop("FOOTBALL_DATA_API_TOKEN", None)
+    environment.pop("FOOTBALL_DATA_API_KEY", None)
+    command = _worker_command(year)
+    if resource != "matches":
+        command.append(resource)
     try:
         with subprocess.Popen(
-            _worker_command(year),
+            command,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -292,9 +304,16 @@ def _rows(payload: object, season: Season) -> Iterable[SourceFixture]:
 class FootballDataClient:
     """Serialize and pace requests across clients in this batch process."""
 
-    def _fetch(self, year: int) -> object:
+    def fetch_private(self, year: int, resource: str) -> object:
+        """Fetch a fixed endpoint for private analysis using a separate env key."""
+        if resource not in _PRIVATE_RESOURCES:
+            raise SourceError("Unsupported football-data.org endpoint")
+        return self._fetch(year, private_resource=resource)
+
+    def _fetch(self, year: int, *, private_resource: str | None = None) -> object:
         global _NEXT_REQUEST
-        token = os.environ.get("FOOTBALL_DATA_API_TOKEN")
+        key = "FOOTBALL_DATA_API_KEY" if private_resource else "FOOTBALL_DATA_API_TOKEN"
+        token = os.environ.get(key)
         if (
             not token
             or len(token) > 1024
@@ -302,7 +321,7 @@ class FootballDataClient:
             or not token.isprintable()
             or any(c.isspace() for c in token)
         ):
-            raise SourceError("Set FOOTBALL_DATA_API_TOKEN in the runtime environment")
+            raise SourceError(f"Set {key} in the runtime environment")
 
         deadline = monotonic() + _REQUEST_BUDGET
         if not _WORKER_LOCK.acquire(timeout=_REQUEST_BUDGET):
@@ -320,9 +339,15 @@ class FootballDataClient:
                 if now >= deadline:
                     break
                 _NEXT_REQUEST = now + _MIN_INTERVAL
-                status, retry_after, body = _run_attempt(
-                    year, token, min(deadline, now + _TIMEOUT)
-                )
+                attempt_deadline = min(deadline, now + _TIMEOUT)
+                if private_resource == "standings":
+                    status, retry_after, body = _run_attempt(
+                        year, token, attempt_deadline, private_resource
+                    )
+                else:
+                    status, retry_after, body = _run_attempt(
+                        year, token, attempt_deadline
+                    )
                 if monotonic() >= deadline:
                     break
                 if status == 200:
