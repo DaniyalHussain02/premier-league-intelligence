@@ -37,3 +37,8 @@
   border-inline-start: 0.25rem solid var(--green);
   border-radius: 0.7rem;
 }
+
+.football-method { margin-block: 1rem; max-width: 52rem; }
+.football-method > div { padding-block: 0.7rem; border-bottom: 1px solid var(--line); }
+.football-method dt { font-weight: 750; }
+.football-method dd { margin: 0.2rem 0 0; color: var(--muted); }

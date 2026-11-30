@@ -22,7 +22,7 @@ function ForecastScatter({ clubs, selected }: { clubs: ReplayClub[]; selected: R
       <h3>Expected vs final archive points</h3>
       <svg viewBox="0 0 320 310" role="img" aria-labelledby="replay-scatter-title replay-scatter-desc">
         <title id="replay-scatter-title">Expected versus final earned points for 20 clubs</title>
-        <desc id="replay-scatter-desc">The diagonal indicates agreement. Points above it were overestimated. Exact values appear in the table.</desc>
+        <desc id="replay-scatter-desc">The diagonal indicates agreement. Points above it were overestimated. Exact values appear in Season predictions.</desc>
         {ticks.map((tick) => (
           <g key={tick}>
             <path className="replay-gridline" d={`M${44 + scale(tick)} 10v250 M44 ${260 - scale(tick)}h250`} />
@@ -71,14 +71,67 @@ function ForecastInterval({ club }: { club: ReplayClub }) {
   )
 }
 
-function Replay({ data }: { data: HistoricalReplay }) {
+type ReplayView = 'replay' | 'clubs' | 'performance'
+
+function ClubHistory({ data, club }: { data: HistoricalReplay; club: ReplayClub }) {
+  const runs = data.checkpoints.map((run) => ({
+    date: run.date,
+    buffer: run.buffer_days,
+    club: run.clubs.find((row) => row.club_id === club.club_id)!,
+  }))
+  const y = (value: number) => 175 - value / 114 * 150
+  const x = (index: number) => 48 + index * 145
+  return (
+    <section aria-labelledby="club-history-heading">
+      <h3 id="club-history-heading">Forecast history · {club.name}</h3>
+      <div className="club-history-chart">
+        <svg viewBox="0 0 390 215" role="img" aria-label={`Expected earned points over three checkpoints for ${club.name}`}>
+          {ticks.map((tick) => <g key={tick}>
+            <path className="replay-gridline" d={`M48 ${y(tick)}h290`} />
+            <text x="39" y={y(tick) + 4} textAnchor="end">{tick}</text>
+          </g>)}
+          <path className="replay-reference" d={`M48 ${y(club.final_archive_earned_points)}h290`} />
+          {([2, 7] as const).map((buffer) => {
+            const series = runs.filter((run) => run.buffer === buffer)
+            return <g key={buffer} className={`club-series delay-${buffer}`}>
+              <polyline points={series.map((run, i) => `${x(i)},${y(run.club.expected_final_earned_points)}`).join(' ')} />
+              {series.map((run, i) => <circle key={run.date} cx={x(i)} cy={y(run.club.expected_final_earned_points)} r="4">
+                <title>{buffer}-day assumption: {points(run.club.expected_final_earned_points)} expected points</title>
+              </circle>)}
+            </g>
+          })}
+          {['October', 'January', 'April'].map((month, i) => <text key={month} x={x(i)} y="199" textAnchor="middle">{month}</text>)}
+        </svg>
+        <ul className="chart-legend">
+          <li className="legend-primary">2-day assumption</li><li className="legend-sensitive">7-day assumption</li>
+          <li className="legend-final">Final archive points ({club.final_archive_earned_points})</li>
+        </ul>
+      </div>
+      <div className="table-scroll replay-table" role="region" aria-label="Club history table" tabIndex={0}>
+        <table>
+          <caption>All six checkpoint and delay combinations <span className="scroll-hint">Scroll across for more columns.</span></caption>
+          <thead><tr><th scope="col">Checkpoint</th><th scope="col">Delay</th><th scope="col">Played</th>
+            <th scope="col">Earned pts</th><th scope="col">Expected final pts</th><th scope="col">90% interval</th></tr></thead>
+          <tbody>{runs.map((run) => <tr key={`${run.date}-${run.buffer}`}>
+            <th scope="row">{dates.find((item) => item.value === run.date)?.label}</th>
+            <td>{run.buffer} days</td><td>{run.club.played}</td><td>{run.club.checkpoint_earned_points}</td>
+            <td>{points(run.club.expected_final_earned_points)}</td><td>{run.club.points_p05}–{run.club.points_p95}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+function Replay({ data, view }: { data: HistoricalReplay; view: ReplayView }) {
   const [date, setDate] = useState(dates[0].value)
   const [buffer, setBuffer] = useState(2)
   const [clubId, setClubId] = useState('')
-  // Validation guarantees each date/buffer pair and the same roster in all six runs.
+  // Validation guarantees all six pairs and a stable roster.
   const selected = data.checkpoints.find((run) => run.date === date && run.buffer_days === buffer)!
-  const clubs = [...selected.clubs].sort((a, b) => a.name.localeCompare(b.name, 'en-GB'))
-  const highlighted = clubs.find((club) => club.club_id === clubId) ?? clubs[0]
+  const alphabetical = [...selected.clubs].sort((a, b) => a.name.localeCompare(b.name, 'en-GB'))
+  const ordered = [...alphabetical].sort((a, b) => b.expected_final_earned_points - a.expected_final_earned_points)
+  const highlighted = alphabetical.find((club) => club.club_id === clubId) ?? alphabetical[0]
 
   return (
     <>
@@ -93,51 +146,75 @@ function Replay({ data }: { data: HistoricalReplay }) {
             <option value={2}>2 calendar days</option><option value={7}>7 calendar days</option>
           </select>
         </label>
+        {view !== 'replay' && <label>Club
+          <select value={highlighted.club_id} onChange={(event) => setClubId(event.target.value)}>
+            {alphabetical.map((club) => <option key={club.club_id} value={club.club_id}>{club.name}</option>)}
+          </select>
+        </label>}
       </div>
-      <section className="replay-summary" aria-labelledby="replay-errors">
-        <h3 id="replay-errors">Mean absolute error by checkpoint <small>Earned points · {buffer}-day assumption</small></h3>
-        <dl aria-live="polite">
-          {dates.map(({ value, label }) => {
-            const run = data.checkpoints.find((item) => item.date === value && item.buffer_days === buffer)!
-            return <div key={value} className={value === date ? 'active' : undefined}>
-              <dt>{label}{value === date && <span className="replay-visually-hidden"> (selected checkpoint)</span>}</dt>
-              <dd>{points(mae(run))}<small> pts</small></dd>
-            </div>
-          })}
-        </dl>
-      </section>
-      <section className="replay-charts" aria-label="Forecast charts">
-        <ForecastScatter clubs={clubs} selected={highlighted} />
-        <div className="replay-detail">
-          <label>Highlight club
-            <select value={highlighted.club_id} onChange={(event) => setClubId(event.target.value)}>
-              {clubs.map((club) => <option key={club.club_id} value={club.club_id}>{club.name}</option>)}
-            </select>
-          </label>
-          <ForecastInterval club={highlighted} />
-        </div>
-      </section>
-      <section className="replay-table-section">
-        <h3 id="replay-table-heading">Club earned points</h3>
-        <p id="replay-table-note">Error = expected minus final archive points. On narrow screens, focus or swipe the table to scroll.</p>
+      {view === 'replay' && <section className="replay-table-section">
+        <h3 id="replay-table-heading">Expected final earned points</h3>
+        {/* Presentation order only. The replay models points and makes no rank assignment. */}
+        <p id="replay-table-note">Sorted by expected points. Positions are not predicted ranks. Points exclude official adjustments. <span className="scroll-hint">Scroll across for more columns.</span></p>
         <div className="table-scroll replay-table" role="region" aria-labelledby="replay-table-heading" aria-describedby="replay-table-note" tabIndex={0}>
           <table>
             <caption>{dates.find((item) => item.value === date)?.label} · {buffer}-day assumption · 20 clubs</caption>
             <thead><tr>
-              {['Club', 'Played', 'Checkpoint pts', 'Expected final pts', '90% interval', 'Final archive pts', 'Error'].map((label) => <th key={label} scope="col">{label}</th>)}
+              <th scope="col">Club</th><th scope="col" aria-sort="descending">Expected final pts</th>
+              <th scope="col">90% interval</th><th scope="col">Played</th><th scope="col">Checkpoint pts</th>
+              <th scope="col">Final archive pts</th>
             </tr></thead>
-            <tbody>{clubs.map((club) => (
+            <tbody>{ordered.map((club) => (
               <tr key={club.club_id}>
                 <th scope="row">{club.name}</th>
-                <td>{club.played}</td><td>{club.checkpoint_earned_points}</td>
-                <td>{points(club.expected_final_earned_points)}</td>
-                <td>{club.points_p05}–{club.points_p95}</td><td>{club.final_archive_earned_points}</td>
-                <td>{error(club) > 0 ? '+' : ''}{points(error(club))}</td>
+                <td className="expected-value">{points(club.expected_final_earned_points)}</td>
+                <td>{club.points_p05}–{club.points_p95}</td><td>{club.played}</td>
+                <td>{club.checkpoint_earned_points}</td><td>{club.final_archive_earned_points}</td>
               </tr>
             ))}</tbody>
           </table>
         </div>
-      </section>
+      </section>}
+      {view === 'clubs' && <>
+        <div className="club-checkpoint">
+          <ForecastInterval club={highlighted} />
+          <dl>
+            <div><dt>Played at checkpoint</dt><dd>{highlighted.played}</dd></div>
+            <div><dt>Earned points at checkpoint</dt><dd>{highlighted.checkpoint_earned_points}</dd></div>
+          </dl>
+        </div>
+        <ClubHistory data={data} club={highlighted} />
+      </>}
+      {view === 'performance' && <>
+        <section className="replay-table-section">
+          <h3>Delay sensitivity</h3>
+          <p>Mean absolute error (MAE) averages the size of each club’s points error, regardless of direction. Lower is closer to the final archive total in this replay.</p>
+          <div className="table-scroll replay-table" role="region" aria-label="Mean absolute error by checkpoint" tabIndex={0}>
+            <table className="sensitivity-table">
+              <caption>Mean absolute error in earned points</caption>
+              <thead><tr><th scope="col">Checkpoint</th><th scope="col">2-day assumption</th><th scope="col">7-day assumption</th></tr></thead>
+              <tbody>{dates.map(({ value, label }) => <tr key={value}>
+                <th scope="row">{label}</th>
+                {([2, 7] as const).map((delay) => {
+                  const run = data.checkpoints.find((item) => item.date === value && item.buffer_days === delay)!
+                  return <td key={delay}>{points(mae(run))}</td>
+                })}
+              </tr>)}</tbody>
+            </table>
+          </div>
+        </section>
+        <div className="replay-charts">
+          <ForecastScatter clubs={alphabetical} selected={highlighted} />
+          <div className="replay-detail">
+            <h3>Selected checkpoint</h3>
+            <p>{dates.find((item) => item.value === date)?.label} · {buffer}-day assumption</p>
+            <p>MAE: <strong>{points(mae(selected))} points</strong></p>
+            <p>{highlighted.name} error: <strong>{error(highlighted) > 0 ? '+' : ''}{points(error(highlighted))} points</strong></p>
+            <p>Error is expected points minus final archive points. Results describe this conditional replay.</p>
+            <a href="#replay">See club-level values in Season predictions</a>
+          </div>
+        </div>
+      </>}
       <aside className="replay-notes" aria-labelledby="replay-source">
         <h3 id="replay-source">Source and limitations</h3>
         <ul>{data.limitations.map((note) => <li key={note}>{note}</li>)}</ul>
@@ -147,7 +224,7 @@ function Replay({ data }: { data: HistoricalReplay }) {
   )
 }
 
-export default function HistoricalDashboard() {
+export default function HistoricalDashboard({ view = 'replay' }: { view?: ReplayView }) {
   const [result, setResult] = useState<DataResult<HistoricalReplay>>()
   useEffect(() => {
     let current = true
@@ -156,15 +233,16 @@ export default function HistoricalDashboard() {
     })
     return () => { current = false }
   }, [])
+  const title = { replay: '2024/25 season predictions', clubs: '2024/25 club analytics', performance: '2024/25 model performance' }[view]
   return (
     <section className="historical-replay" aria-labelledby="replay-heading" aria-busy={!result}>
       <header className="replay-heading">
-        <h2 id="replay-heading">2024/25 season replay</h2>
+        <h2 id="replay-heading">{title}</h2>
         <p>Conditional retrospective replay using assumed result availability and eventual fixture pairings.</p>
       </header>
       {!result && <p role="status">Loading historical replay…</p>}
       {result?.status === 'unavailable' && <p role="status">Verified replay data is unavailable.</p>}
-      {result?.status === 'ok' && <Replay data={result.data} />}
+      {result?.status === 'ok' && <Replay view={view} data={result.data} />}
     </section>
   )
 }
